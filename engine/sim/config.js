@@ -1,0 +1,58 @@
+// Tunable gameplay constants for StarBuggy Challenge Screens.
+// Every value here can be tweaked directly or overridden via URL parameters.
+
+export const FIXED_DT = 1 / 60;              // 60 Hz deterministic simulation step
+
+// Driving speed & 8x8 pacing (matches StarBuggy rulebook "8x8 Pacing")
+export const BASE_CRUISE_SPEED = 75.0;       // 9x9 reference cruise speed (game units/sec)
+export const REFERENCE_MAZE_SIZE = 9;        // 9x9 reference grid for pacing ratio
+export const DEFAULT_SPEED_FACTOR = 1.0;     // URL override: ?speed=<factor>
+export const CAR_SIZE = 9.4;                 // Drawn StarBuggy size (game units)
+export const WHEEL_DIST_PER_FRAME = 2.0;     // Distance per wheel animation frame
+
+// Buffered turns & corner forgiveness (makes steering crisp on touch, keyboard & gamepad)
+export const DEFAULT_TURN_BUFFER_MS = 260;   // URL override: ?turnbuffer=<ms> (0 = off)
+export const TURN_WINDOW_BUFFERED = 4.5;     // Corner forgiveness window when buffer is on (game units)
+export const TURN_WINDOW_RAW = 1.5;          // Minimal snap window when ?turnbuffer=0 (game units)
+export const INSTANT_REVERSE = true;         // 180-degree reverse happens immediately with no skid lag
+
+// Painting & lap rules
+export const REQUIRE_ORDER = false;          // false = paint in any order (next letter highlighted); ?order=1 = strict order
+export const TRACK_FADE_S = 1.6;             // Seconds for broken-lap paint to evaporate (alpha 1 -> 0)
+export const DONE_TRACK_FADE_S = 1.1;        // Seconds for completed-lap tire tracks to fade away
+export const LAP_MAX_DURATION_S = 4.5;       // Max seconds allowed to finish one lap before it evaporates
+export const STALL_GRACE_S = 0.08;           // Seconds stopped/stalled before paint starts evaporating
+export const CLAIM_REVEAL_S = 0.45;          // Seconds for the letter fill animation upon completion
+export const LAP_COMPLETE_EPS = 1.5;         // Tolerance (game units) for closing the 96-unit perimeter
+export const TRACK_WIDTH = 2.6;              // Tire-track stroke width (game units)
+export const TRACK_ALPHA = 0.94;             // Peak opacity of fresh paint (0..1)
+export const DEFAULT_PAINT_COLOR = '#FF4FA8';// Default paint color (pink); ?paint=pink|yellow|green|#RRGGBB
+
+// Timer (built and wired, but disabled by default so Mike can time real runs first)
+export const TIMER_ON = false;               // Default off; URL override: ?timer=1
+export const DEFAULT_TIME_LIMIT_S = 45;      // Default countdown seconds when ?timer=1 (?timelimit=<sec>)
+
+// Board color looks (?look=blue|black|night)
+export const LOOKS = {
+  blue: {
+    road: '#0000FF',
+    building: '#FFFF00',
+    buildingEdge: '#D8D800',
+    frame: '#F105FF',
+    bg: '#000000',
+  },
+  black: {
+    road: '#000000',
+    building: '#E4AE14',
+    buildingEdge: '#B88908',
+    frame: '#F105FF',
+    bg: '#000000',
+  },
+  night: {
+    road: '#000000',
+    building: '#3448BE',
+    buildingEdge: '#243490',
+    frame: '#F105FF',
+    bg: '#000000',
+  },
+};

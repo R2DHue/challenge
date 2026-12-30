@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "paintPresets": {
+    "pink": "#FF4FA8",
+    "yellow": "#EFFF00",
+    "green": "#39FF14",
+    "cyan": "#00F0FF",
+    "orange": "#FF7A00"
+  },
+  "screens": [
+    {
+      "id": "starbuggy",
+      "title": "STARBUGGY",
+      "word": "STARBUGGY",
+      "subtitle": "Paint around every letter in one continuous lap",
+      "mazeSize": 8,
+      "look": "blue",
+      "paintColor": "#FF4FA8",
+      "parTimeSec": 45,
+      "start": {
+        "roadX": 0,
+        "roadY": 8,
+        "dir": "right"
+      },
+      "letters": [
+        {
+          "char": "S",
+          "col": 0,
+          "row": 7
+        },
+        {
+          "char": "T",
+          "col": 1,
+          "row": 6
+        },
+        {
+          "char": "A",
+          "col": 2,
+          "row": 5
+        },
+        {
+          "char": "R",
+          "col": 3,
+          "row": 4
+        },
+        {
+          "char": "B",
+          "col": 4,
+          "row": 3
+        },
+        {
+          "char": "U",
+          "col": 5,
+          "row": 2
+        },
+        {
+          "char": "G",
+          "col": 6,
+          "row": 1
+        },
+        {
+          "char": "G",
+          "col": 7,
+          "row": 0
+        },
+        {
+          "char": "Y",
+          "col": 7,
+          "row": 1
+        }
+      ]
+    }
+  ]
+}
