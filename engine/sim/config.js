@@ -17,16 +17,19 @@ export const TURN_WINDOW_RAW = 1.5;          // Minimal snap window when ?turnbu
 export const INSTANT_REVERSE = true;         // 180-degree reverse happens immediately with no skid lag
 
 // Painting & lap rules
-export const REQUIRE_ORDER = false;          // false = paint in any order (next letter highlighted); ?order=1 = strict order
+export const REQUIRE_ORDER = true;           // true = letters must be painted in order (default); ?order=0 = any order
 export const TRACK_FADE_S = 1.6;             // Seconds for broken-lap paint to evaporate (alpha 1 -> 0)
 export const DONE_TRACK_FADE_S = 1.1;        // Seconds for completed-lap tire tracks to fade away
+export const WRONG_UNWIND_S = 0.30;          // Seconds for wrong-letter black paint to unwind in reverse
+export const HINT_FLASH_S = 1.6;             // Seconds to flash the expected next yellow block white (when hints=true)
+export const HINT_FLASH_COUNT = 4;           // Number of white flashes during a hint
 export const LAP_MAX_DURATION_S = 4.5;       // Max seconds allowed to finish one lap before it evaporates
 export const STALL_GRACE_S = 0.08;           // Seconds stopped/stalled before paint starts evaporating
 export const CLAIM_REVEAL_S = 0.45;          // Seconds for the letter fill animation upon completion
 export const LAP_COMPLETE_EPS = 1.5;         // Tolerance (game units) for closing the 96-unit perimeter
 export const TRACK_WIDTH = 2.6;              // Tire-track stroke width (game units)
 export const TRACK_ALPHA = 0.94;             // Peak opacity of fresh paint (0..1)
-export const DEFAULT_PAINT_COLOR = '#FF4FA8';// Default paint color (pink); ?paint=pink|yellow|green|#RRGGBB
+export const DEFAULT_PAINT_COLOR = '#FF4FA8';// Default paint color (pink); ?paint=pink|yellow|green|cyan|orange|#RRGGBB
 
 // Timer (built and wired, but disabled by default so Mike can time real runs first)
 export const TIMER_ON = false;               // Default off; URL override: ?timer=1

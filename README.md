@@ -1,40 +1,64 @@
 # StarBuggy Challenge Screens
 
-Isolated sandbox and showcase repository for **StarBuggy** (a Targ arcade remake) Challenge Screens — enemy-free "palate cleanser" bonus boards focused on precision steering and speed-running.
+Isolated, all-native Challenge Screens for **StarBuggy** — zero ROM, zero enemies, zero third-party libraries (browser built-ins only: Canvas 2D, Web Audio, Gamepad API, Service Worker PWA).
 
-Live site: **https://r2dhue.github.io/challenge/**
+Live: **https://r2dhue.github.io/challenge/**
 
-## Challenge Screen #1: `STARBUGGY`
-- Same 8×8 maze proportions, blue roads, fuchsia rounded frame, and 8×8 driving pacing (`66.67` game units/sec) as the main game, with zero enemies and plain solid yellow non-letter buildings.
-- Nine lettered buildings spell **STARBUGGY**: `S` starts in the lowest-left corner beside the StarBuggy, continuing diagonally up-right (`T, A, R, B, U, G, G`) to the top-right corner, with `Y` directly below the second `G`.
-- Drive around all four sides of a lettered building in one continuous motion to fill its vector outline solid with color.
-- Tire tracks are laid **only** around lettered buildings to keep the rest of the board spotless.
-- Stopping, stalling, reversing, or leaving the building's loop breaks the lap and causes the laid paint to evaporate (alpha fade).
-- Records elapsed completion time, best time, recent run history (`localStorage`), and a **PERFECT** badge when every letter is painted with zero broken laps.
+## Gameplay
 
-## Architecture
-- **Zero outside libraries or frameworks** in shipped code (pure ES modules, Canvas 2D at full device pixel ratio, Web Audio synthesis, Gamepad API, Pointer/Touch events).
-- **Separated layers** ready for future native ports (Godot + Rust, Swift, Kotlin):
-  - `data/screens.json` — Data-driven screen definitions (word, letter coordinates, colors, par time).
-  - `engine/sim/` — Pure deterministic 60 Hz simulation (`config.js`, `maze.js`, `state.js`, `step.js`) with zero DOM dependencies.
-  - `engine/render/` — Resolution-independent Canvas 2D renderer (`canvas2d.js`) and geometric vector letter paths (`letters.js`).
-  - `engine/input/` — Touch thumb D-pad, playfield swipes, keyboard (Arrows / WASD), and Xbox Gamepad API.
-  - `engine/audio/` — Pure Web Audio synthesizer (`synth.js`, zero copyrighted assets).
+- **Paint in order:** Drive all four sides around each lettered building in one continuous motion, following the word from first letter to last.
+- **Clean board:** Plain solid yellow blocks with outlined vector letters. Paint tracks appear only around lettered buildings.
+- **Broken laps:** Hesitate, reverse, or leave the loop and the paint evaporates (alpha fade).
+- **Out-of-order loops:** Painting around the wrong letter still lays paint, but closing the loop turns the track **black with a thin white outline**, plays the **WRONG** buzzer (`sounds/wrong.mp3`), and rapidly unwinds the track in the reverse direction it was painted. The letter stays unfilled and the run loses **PERFECT**.
+- **Early-level hints:** On early levels (Levels 1–6, `hints: true`), a wrong loop flashes the expected next yellow block white several times. High levels (Levels 7–19, `hints: false`) give no hints.
+- **Controls:** Main-game 4-way on-screen joystick (6.5% center dead zone, 1.15× axis hysteresis, 26px outer touch ring, no left-side buttons, no double-tap brake), playfield swipes, Arrow keys / WASD, and Xbox / standard Gamepad.
+- **Records:** Best time, best PERFECT time, and recent run history are saved per level in `localStorage`. Countdown timer is off by default while real completion times are logged.
+
+## Levels (19)
+
+| Level | Word | Path Shape | Hints |
+|---:|---|---|---|
+| 1 | STARBUGGY | diagonal-hook | Yes |
+| 2 | HUMANOID | row (row 4) | Yes |
+| 3 | SPACEMEN | col (col 0) | Yes |
+| 4 | UNIVERSE | diagonal | Yes |
+| 5 | ASTEROID | v | Yes |
+| 6 | NEUTRINO | inv-v | Yes |
+| 7 | GALAXIES | row (row 0) | No |
+| 8 | STARSHIP | col (col 7) | No |
+| 9 | INFINITY | v (shifted) | No |
+| 10 | VOYAGERS | inv-v (shifted) | No |
+| 11 | NEUTRONS | col (col 2) | No |
+| 12 | VELOCITY | row (row 7) | No |
+| 13 | SUNSPOTS | diagonal | No |
+| 14 | ORBITERS | v (shifted) | No |
+| 15 | BOOSTERS | col (col 5) | No |
+| 16 | VISITORS | inv-v (shifted) | No |
+| 17 | PEACEFUL | row (row 2) | No |
+| 18 | EXOMOONS | col (col 1) | No |
+| 19 | ISOTROPY | v (shifted) | No |
+
+`data/screens.json` reserves `supportedPathShapes` for future 9- and 10-letter levels (`L`, `M`, `W`, `N`, `Z`).
 
 ## URL Parameters
-| Parameter | Default | Description |
-|---|---|---|
-| `?timer=1` | `0` (off) | Show and enforce the countdown timer at the top of the screen |
-| `?timelimit=<sec>` | `45` | Countdown duration in seconds when `?timer=1` is active |
-| `?turnbuffer=<ms>` | `260` | Buffered turn memory window in ms (`0` disables turn buffering) |
-| `?speed=<factor>` | `1` | Speed multiplier on top of the 8×8 pacing (`66.67` game units/sec) |
-| `?paint=<color>` | `pink` | Tire-track & letter fill color: `pink` (`#FF4FA8`), `yellow` (`#EFFF00`), `green` (`#39FF14`), `cyan`, `orange`, or any 6-digit hex |
-| `?order=1` | `0` (off) | Require painting letters strictly in sequence (default allows any order while highlighting the next letter) |
-| `?look=<name>` | `blue` | Board palette: `blue`, `black`, or `night` |
-| `?screen=<id>` | `starbuggy` | Challenge Screen ID from `data/screens.json` |
-| `?muted=1` | `0` | Start with audio muted |
 
-## Controls
-- **Touch (iPad / iPhone PWA):** On-screen thumb D-pad (slide thumb smoothly across directions without lifting) or swipe anywhere on the playfield.
-- **Keyboard:** Arrow keys or `WASD` to steer, `Space`/`Enter` to start or replay, `P` to pause, `R` to restart, `M` to mute.
-- **Xbox Controller:** D-pad or left stick to steer, `A` to start/replay, `Start` to pause.
+- `?level=N` — Jump directly to level `N` (1–19).
+- `?screen=<id>` — Jump to a level by word id (e.g. `?screen=asteroid`).
+- `?order=1` / `?order=0` — Enforce in-order painting (default `1`).
+- `?hints=1` / `?hints=0` — Override per-level hint setting.
+- `?turnbuffer=<ms>` — Turn memory duration in milliseconds (default `260`, `0` = off).
+- `?paint=pink|yellow|green|cyan|orange|#RRGGBB` — Override paint color.
+- `?timer=1` — Enable countdown timer (default off).
+- `?timelimit=<sec>` — Countdown duration in seconds when `?timer=1`.
+- `?speed=<factor>` — Speed multiplier (`0.25`–`3.0`, default `1.0`).
+- `?look=blue|black|night` — Board color look (default `blue`).
+- `?muted=1` — Start muted.
+
+## Architecture & Tests
+
+- `data/screens.json` — Ordered level definitions, paths, start positions, and per-level `hints`.
+- `engine/sim/` — Pure, deterministic 60 Hz simulation (`config.js`, `maze.js`, `state.js`, `step.js`).
+- `engine/render/` — Resolution-independent Canvas 2D renderer (`canvas2d.js`, `letters.js`).
+- `engine/input/input.js` — Main-game 4-way joystick, swipes, keyboard, and Gamepad.
+- `engine/audio/synth.js` — Web Audio synthesizer + preloaded `sounds/wrong.mp3` buffer.
+- `tests/sim.test.mjs` — Run with `node --test tests/sim.test.mjs`.

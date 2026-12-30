@@ -1,10 +1,11 @@
 // Resolution-independent Canvas 2D renderer for StarBuggy Challenge Screens.
 // Uses vector masters cached at exact devicePixelRatio ("bitmap strikes") for the
 // static board and StarBuggy car frames, while drawing vector letters and fading
-// tire tracks cleanly every frame at 60-120 Hz.
+// or unwinding tire tracks cleanly every frame at 60-120 Hz.
 
 import {
   CAR_SIZE,
+  HINT_FLASH_COUNT,
   LOOKS,
   TRACK_ALPHA,
   TRACK_WIDTH,
@@ -18,11 +19,12 @@ import {
 import { getNextLetterIndex } from '../sim/step.js';
 import { traceLetterPath } from './letters.js';
 
-const DIR_ANGLE = {
-  up:    0,
-  right: Math.PI * 0.5,
-  down:  Math.PI,
-  left:  -Math.PI * 0.5,
+// assets/car_shapes.json is authored pointing RIGHT (+X) at angle 0.
+export const DIR_ANGLE = {
+  right: 0,
+  down:  Math.PI * 0.5,
+  left:  Math.PI,
+  up:    -Math.PI * 0.5,
 };
 
 function drawRoundedRectPath(ctx, x, y, w, h, r) {
@@ -86,7 +88,7 @@ export function createCanvas2DRenderer(canvas, carShapes) {
       off.height = px;
       const octx = off.getContext('2d');
       octx.clearRect(0, 0, px, px);
-      // carFrames triangles are [x, y, r, g, b, a] normalized in [-0.5, 0.5]
+      // carFrames triangles are [x, y, r, g, b, a] normalized in [-0.5, 0.5], facing +X (right)
       for (let i = 0; i < arr.length; i += 18) {
         const r = Math.round(arr[i + 2] * 255);
         const g = Math.round(arr[i + 3] * 255);
@@ -171,6 +173,14 @@ export function createCanvas2DRenderer(canvas, carShapes) {
     buildCarSprites(CAR_SIZE * scale * 1.2);
   }
 
+  function traceStrokePath(c, pts) {
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let j = 1; j < pts.length; j++) {
+      c.lineTo(pts[j].x, pts[j].y);
+    }
+  }
+
   function render(state, alpha, animTimeSec = 0) {
     const maze = state.maze;
     ensureBoardCache(state);
@@ -187,33 +197,54 @@ export function createCanvas2DRenderer(canvas, carShapes) {
     // 2. Top HUD header bar
     drawHeader(ctx, state, maze);
 
-    // 3. Colored tire tracks (ONLY laid around lettered buildings)
+    // 3. Colored tire tracks (ONLY laid around lettered buildings) & black wrong-loop unwinds
     if (state.strokes.length > 0) {
       ctx.save();
       ctx.translate(px, py);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = TRACK_WIDTH;
-      ctx.strokeStyle = state.paintColor;
 
       for (let i = 0; i < state.strokes.length; i++) {
         const s = state.strokes[i];
         if (s.points.length < 2 || s.alpha <= 0.005) continue;
-        ctx.globalAlpha = s.alpha * TRACK_ALPHA;
-        ctx.beginPath();
-        ctx.moveTo(s.points[0].x, s.points[0].y);
-        for (let j = 1; j < s.points.length; j++) {
-          ctx.lineTo(s.points[j].x, s.points[j].y);
+
+        if (s.state === 'unwind') {
+          // Black paint with a thin white outline so it stands out cleanly on the blue road
+          traceStrokePath(ctx, s.points);
+          ctx.globalAlpha = 0.96;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = TRACK_WIDTH + 1.3;
+          ctx.stroke();
+
+          traceStrokePath(ctx, s.points);
+          ctx.globalAlpha = 1.0;
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = TRACK_WIDTH;
+          ctx.stroke();
+        } else {
+          traceStrokePath(ctx, s.points);
+          ctx.globalAlpha = s.alpha * TRACK_ALPHA;
+          ctx.strokeStyle = state.paintColor;
+          ctx.lineWidth = TRACK_WIDTH;
+          ctx.stroke();
         }
-        ctx.stroke();
       }
       ctx.restore();
     }
 
-    // 4. Lettered building roofs (clean vector outlines -> solid fill reveal)
+    // 4. Lettered building roofs (clean vector outlines -> solid fill reveal, plus white hint flash)
     const nextIdx = getNextLetterIndex(state);
     const pulse = 0.5 + 0.5 * Math.sin(animTimeSec * 5.2);
     const darkBacking = isNearYellow(state.paintColor) && state.look === 'blue';
+
+    let hintFlashIdx = -1;
+    let hintFlashOn = false;
+    if (state.hintFlash && state.hints) {
+      const hf = state.hintFlash;
+      const cycle = (hf.elapsed / hf.duration) * HINT_FLASH_COUNT;
+      hintFlashIdx = hf.letterIndex;
+      hintFlashOn = (cycle % 1) < 0.55;
+    }
 
     ctx.save();
     ctx.translate(px, py);
@@ -222,13 +253,23 @@ export function createCanvas2DRenderer(canvas, carShapes) {
       const l = state.letters[i];
       const rect = buildingRect(l.col, l.row);
       const isNext = !l.claimed && i === nextIdx && state.phase !== 'complete';
+      const showGuide = isNext && state.hints;
       const pad = 1.6;
       const lx = rect.x + pad;
       const ly = rect.y + pad;
       const lsize = BUILDING_SIZE - pad * 2;
 
-      // Subtle guide highlight on the next letter in sequence
-      if (isNext) {
+      // White hint flash on the expected next yellow block after an out-of-order loop
+      if (!l.claimed && i === hintFlashIdx && hintFlashOn) {
+        ctx.save();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(rect.x - 0.7, rect.y - 0.7, rect.w + 1.4, rect.h + 1.4);
+        ctx.restore();
+      } else if (showGuide) {
+        // Subtle guide highlight on the next letter in sequence (hinted early levels only)
         ctx.save();
         ctx.strokeStyle = state.paintColor;
         ctx.globalAlpha = 0.55 + 0.45 * pulse;
@@ -277,15 +318,15 @@ export function createCanvas2DRenderer(canvas, carShapes) {
 
         ctx.restore();
       } else {
-        // Unclaimed: crisp outlined vector letter (transparent inside so yellow roof shows through)
+        // Unclaimed: crisp outlined vector letter (transparent inside so yellow or flashing white roof shows through)
         traceLetterPath(ctx, l.char, lx, ly, lsize);
-        ctx.strokeStyle = isNext ? '#160A24' : 'rgba(22, 10, 36, 0.85)';
-        ctx.lineWidth = isNext ? 1.05 : 0.85;
+        ctx.strokeStyle = (showGuide || (i === hintFlashIdx && hintFlashOn)) ? '#160A24' : 'rgba(22, 10, 36, 0.85)';
+        ctx.lineWidth = (showGuide || (i === hintFlashIdx && hintFlashOn)) ? 1.05 : 0.85;
         ctx.lineJoin = 'round';
         ctx.stroke();
 
-        // Subtle inner tint stroke using the paint color when it's the active next letter
-        if (isNext) {
+        // Subtle inner tint stroke using the paint color when it's the active next letter on hinted levels
+        if (showGuide && !(i === hintFlashIdx && hintFlashOn)) {
           ctx.save();
           traceLetterPath(ctx, l.char, lx, ly, lsize);
           ctx.strokeStyle = state.paintColor;
@@ -298,7 +339,7 @@ export function createCanvas2DRenderer(canvas, carShapes) {
     }
     ctx.restore();
 
-    // 5. StarBuggy car (interpolated for silky 60/120 Hz motion)
+    // 5. StarBuggy car (interpolated for silky 60/120 Hz motion, rotated to current heading)
     const car = state.car;
     const ix = car.prevX + (car.x - car.prevX) * alpha;
     const iy = car.prevY + (car.y - car.prevY) * alpha;
@@ -306,7 +347,7 @@ export function createCanvas2DRenderer(canvas, carShapes) {
     if (sprite) {
       ctx.save();
       ctx.translate(px + ix, py + iy);
-      ctx.rotate(DIR_ANGLE[car.dir] || 0);
+      ctx.rotate(DIR_ANGLE[car.dir] ?? 0);
       ctx.drawImage(sprite, -CAR_SIZE * 0.5, -CAR_SIZE * 0.5, CAR_SIZE, CAR_SIZE);
       ctx.restore();
     }
@@ -323,10 +364,16 @@ export function createCanvas2DRenderer(canvas, carShapes) {
     ctx.save();
     ctx.textBaseline = 'middle';
 
-    // Left: Word progress pills / letters (e.g. STARBUGGY with claimed letters lit up)
-    ctx.font = '700 6.2px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+    // Left: Level badge + word progress letters (claimed letters lit up in paintColor)
     ctx.textAlign = 'left';
-    let curX = leftX;
+    const lvlLabel = `L${state.level}`;
+    ctx.font = '700 5.4px ui-monospace, "SF Mono", Menlo, monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.62)';
+    ctx.fillText(lvlLabel, leftX, yMid);
+    const lvlW = ctx.measureText(lvlLabel).width;
+
+    ctx.font = '700 6.2px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+    let curX = leftX + lvlW + 4.0;
     for (let i = 0; i < state.letters.length; i++) {
       const l = state.letters[i];
       ctx.fillStyle = l.claimed ? state.paintColor : 'rgba(255,255,255,0.34)';

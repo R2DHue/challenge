@@ -1,4 +1,4 @@
-// Plain-data Challenge Screen state (no DOM, JSON-serializable for replay & native ports).
+// Pure simulation state factory for StarBuggy Challenge Screens.
 
 import {
   BASE_CRUISE_SPEED,
@@ -6,35 +6,30 @@ import {
   DEFAULT_SPEED_FACTOR,
   DEFAULT_TIME_LIMIT_S,
   DEFAULT_TURN_BUFFER_MS,
-  LOOKS,
   REFERENCE_MAZE_SIZE,
   REQUIRE_ORDER,
   TIMER_ON,
 } from './config.js';
 import { createMaze, roadCenter } from './maze.js';
 
+/**
+ * Create a fresh deterministic Challenge Screen simulation state.
+ */
 export function createChallengeState(screen, options = {}) {
   const mazeSize = screen.mazeSize || 8;
   const maze = createMaze(mazeSize);
 
-  const speedFactor = Number.isFinite(options.speedFactor) && options.speedFactor > 0
-    ? options.speedFactor
-    : DEFAULT_SPEED_FACTOR;
-  const paceRatio = mazeSize / REFERENCE_MAZE_SIZE; // 8/9 = 0.8889 on 8x8
-  const cruiseSpeed = BASE_CRUISE_SPEED * paceRatio * speedFactor;
+  const speedFactor = options.speedFactor ?? DEFAULT_SPEED_FACTOR;
+  const pacingRatio = mazeSize / REFERENCE_MAZE_SIZE; // 8/9 for 8x8 board
+  const cruiseSpeed = BASE_CRUISE_SPEED * pacingRatio * speedFactor;
 
-  const turnBufferMs = Number.isFinite(options.turnBufferMs) && options.turnBufferMs >= 0
-    ? options.turnBufferMs
-    : DEFAULT_TURN_BUFFER_MS;
-
-  const timerOn = typeof options.timerOn === 'boolean' ? options.timerOn : TIMER_ON;
-  const timeLimitSec = Number.isFinite(options.timeLimitSec) && options.timeLimitSec > 0
-    ? options.timeLimitSec
-    : (screen.parTimeSec || DEFAULT_TIME_LIMIT_S);
-
-  const requireOrder = typeof options.requireOrder === 'boolean' ? options.requireOrder : REQUIRE_ORDER;
-  const lookName = LOOKS[options.look] ? options.look : (LOOKS[screen.look] ? screen.look : 'blue');
+  const turnBufferMs = options.turnBufferMs ?? DEFAULT_TURN_BUFFER_MS;
+  const requireOrder = options.requireOrder ?? REQUIRE_ORDER;
+  const timerOn = options.timerOn ?? TIMER_ON;
+  const timeLimitSec = options.timeLimitSec ?? screen.parTimeSec ?? DEFAULT_TIME_LIMIT_S;
   const paintColor = options.paintColor || screen.paintColor || DEFAULT_PAINT_COLOR;
+  const lookName = options.look || screen.look || 'blue';
+  const hints = options.hints !== undefined ? !!options.hints : (screen.hints !== false);
 
   const startRoadX = screen.start?.roadX ?? 0;
   const startRoadY = screen.start?.roadY ?? mazeSize;
@@ -55,12 +50,15 @@ export function createChallengeState(screen, options = {}) {
   return {
     phase: 'start', // 'start' | 'playing' | 'complete' | 'timeout'
     paused: false,
+    level: screen.level || 1,
     screenId: screen.id || 'starbuggy',
     title: screen.title || 'STARBUGGY',
     word: screen.word || letters.map(l => l.char).join(''),
+    pathShape: screen.pathShape || 'custom',
     subtitle: screen.subtitle || '',
     look: lookName,
     paintColor,
+    hints,
     maze,
 
     // Tunables active for this run
@@ -97,15 +95,19 @@ export function createChallengeState(screen, options = {}) {
     letters,
     claimedCount: 0,
     brokenLaps: 0,
+    wrongLoops: 0,
     perfect: true,
+
+    // Hint flash on the expected next yellow block after an out-of-order loop (only when hints=true)
+    hintFlash: null,
 
     // Active committed lap around one specific lettered building
     activeLap: null,
-    // Candidate partial side along 1+ eligible lettered buildings before first corner turn
+    // Candidate partial side along 1+ unclaimed lettered buildings before first corner turn
     candidateRun: null,
     recentCandidate: null,
     recentBrokenLap: null,
-    // Visual tire-track strokes (live, fading on break, or done-fading on claim)
+    // Visual tire-track strokes (live, fading on break, done-fading on claim, or black unwind on wrong letter)
     strokes: [],
     nextStrokeId: 1,
 

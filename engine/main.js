@@ -22,16 +22,23 @@ const MAX_STORED_RUNS = 25;
 
 function parseParams(data) {
   const sp = new URLSearchParams(location.search);
-  const screenId = sp.get('screen') || 'starbuggy';
-  const screen = (data.screens || []).find(s => s.id === screenId) || data.screens[0];
+  const screens = data.screens || [];
+
+  let levelIndex = 0;
+  const levelRaw = parseInt(sp.get('level') || '', 10);
+  const screenId = sp.get('screen');
+  if (Number.isFinite(levelRaw) && levelRaw >= 1) {
+    levelIndex = Math.max(0, Math.min(screens.length - 1, levelRaw - 1));
+  } else if (screenId) {
+    const idx = screens.findIndex((s) => s.id === screenId.toLowerCase());
+    if (idx !== -1) levelIndex = idx;
+  }
 
   const timerRaw = sp.get('timer');
   const timerOn = timerRaw !== null ? (timerRaw === '1' || timerRaw === 'true') : TIMER_ON;
 
   const limitRaw = parseFloat(sp.get('timelimit') || '');
-  const timeLimitSec = Number.isFinite(limitRaw) && limitRaw > 0
-    ? limitRaw
-    : (screen.parTimeSec || DEFAULT_TIME_LIMIT_S);
+  const timeLimitOverride = Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : null;
 
   const tbRaw = sp.get('turnbuffer');
   const turnBufferMs = tbRaw !== null && Number.isFinite(parseFloat(tbRaw))
@@ -46,30 +53,47 @@ function parseParams(data) {
   const orderRaw = sp.get('order');
   const requireOrder = orderRaw !== null ? (orderRaw === '1' || orderRaw === 'true') : REQUIRE_ORDER;
 
-  const look = sp.get('look') || screen.look || 'blue';
+  const hintsRaw = sp.get('hints');
+  const hintsOverride = hintsRaw !== null ? (hintsRaw === '1' || hintsRaw === 'true') : null;
+
+  const lookOverride = sp.get('look') || null;
 
   const paintRaw = sp.get('paint');
-  let paintColor = screen.paintColor || DEFAULT_PAINT_COLOR;
+  let paintOverride = null;
   if (paintRaw) {
     const preset = data.paintPresets && data.paintPresets[paintRaw.toLowerCase()];
-    if (preset) paintColor = preset;
-    else if (/^#?[0-9a-f]{6}$/i.test(paintRaw)) paintColor = paintRaw.startsWith('#') ? paintRaw : '#' + paintRaw;
+    if (preset) paintOverride = preset;
+    else if (/^#?[0-9a-f]{6}$/i.test(paintRaw)) paintOverride = paintRaw.startsWith('#') ? paintRaw : '#' + paintRaw;
   }
 
   const muted = sp.get('muted') === '1';
 
   return {
-    screen,
-    options: {
+    levelIndex,
+    overrides: {
       timerOn,
-      timeLimitSec,
+      timeLimitOverride,
       turnBufferMs,
       speedFactor,
       requireOrder,
-      look,
-      paintColor,
+      hintsOverride,
+      lookOverride,
+      paintOverride,
     },
     muted,
+  };
+}
+
+function buildOptionsForScreen(screen, overrides) {
+  return {
+    timerOn: overrides.timerOn,
+    timeLimitSec: overrides.timeLimitOverride ?? screen.parTimeSec ?? DEFAULT_TIME_LIMIT_S,
+    turnBufferMs: overrides.turnBufferMs,
+    speedFactor: overrides.speedFactor,
+    requireOrder: overrides.requireOrder,
+    hints: overrides.hintsOverride !== null ? overrides.hintsOverride : (screen.hints !== false),
+    look: overrides.lookOverride || screen.look || 'blue',
+    paintColor: overrides.paintOverride || screen.paintColor || DEFAULT_PAINT_COLOR,
   };
 }
 
@@ -84,7 +108,7 @@ function loadRecords(screenId) {
   }
 }
 
-function saveRunRecord(screenId, elapsedTime, perfect, brokenLaps) {
+function saveRunRecord(screenId, elapsedTime, perfect, brokenLaps, wrongLoops) {
   const rounded = Math.round(elapsedTime * 100) / 100;
   let all = {};
   try {
@@ -103,6 +127,7 @@ function saveRunRecord(screenId, elapsedTime, perfect, brokenLaps) {
     time: rounded,
     perfect: !!perfect,
     brokenLaps,
+    wrongLoops,
     at: new Date().toISOString(),
   });
   if (rec.runs.length > MAX_STORED_RUNS) rec.runs.length = MAX_STORED_RUNS;
@@ -133,27 +158,40 @@ async function boot() {
 
   const screensData = await screensResp.json();
   const carShapes = await carResp.json();
-  const { screen, options, muted } = parseParams(screensData);
+  const screens = screensData.screens || [];
+  const { levelIndex: initialLevelIndex, overrides, muted } = parseParams(screensData);
 
   const canvas = document.getElementById('stage');
   const dpad = document.getElementById('dpad');
   const startOverlay = document.getElementById('start-overlay');
   const resultOverlay = document.getElementById('result-overlay');
+  const startLevel = document.getElementById('start-level');
   const startTitle = document.getElementById('start-title');
   const startBest = document.getElementById('start-best');
+  const resultLevel = document.getElementById('result-level');
   const resultHeading = document.getElementById('result-heading');
   const resultTime = document.getElementById('result-time');
   const resultBest = document.getElementById('result-best');
   const resultBadge = document.getElementById('result-badge');
   const resultHistory = document.getElementById('result-history');
+  const btnNext = document.getElementById('btn-next');
+  const btnReplay = document.getElementById('btn-replay');
   const btnRestart = document.getElementById('btn-restart');
   const btnMute = document.getElementById('btn-mute');
 
-  document.documentElement.style.setProperty('--paint', options.paintColor);
+  let currentLevelIdx = initialLevelIndex;
+  let currentScreen = screens[currentLevelIdx];
+  let currentOptions = buildOptionsForScreen(currentScreen, overrides);
+  let state = createChallengeState(currentScreen, currentOptions);
 
-  let state = createChallengeState(screen, options);
   const renderer = createCanvas2DRenderer(canvas, carShapes);
   const audio = createAudioSynth(muted);
+
+  function applyLevelTheme() {
+    document.documentElement.style.setProperty('--paint', currentOptions.paintColor);
+    document.title = `StarBuggy Challenge — Level ${state.level}: ${state.title}`;
+  }
+  applyLevelTheme();
 
   function updateMuteButton() {
     btnMute.textContent = audio.isMuted() ? 'SOUND OFF' : 'SOUND ON';
@@ -162,7 +200,8 @@ async function boot() {
   updateMuteButton();
 
   function refreshStartOverlay() {
-    startTitle.textContent = 'CHALLENGE: ' + state.title;
+    startLevel.textContent = `LEVEL ${state.level} OF ${screens.length}`;
+    startTitle.textContent = state.title;
     const rec = loadRecords(state.screenId);
     if (rec.bestTime !== null) {
       startBest.textContent = 'BEST TIME: ' + formatSec(rec.bestTime) +
@@ -174,31 +213,44 @@ async function boot() {
   }
   refreshStartOverlay();
 
+  function hasNextLevel() {
+    return currentLevelIdx + 1 < screens.length;
+  }
+
   function showResultOverlay(isTimeout) {
     if (isTimeout) {
-      resultHeading.textContent = 'TIME UP';
+      resultLevel.textContent = `LEVEL ${state.level} — TIME UP`;
+      resultHeading.textContent = state.title;
       resultTime.textContent = state.claimedCount + ' / ' + state.letters.length + ' LETTERS';
       const rec = loadRecords(state.screenId);
       resultBest.textContent = rec.bestTime !== null ? 'BEST: ' + formatSec(rec.bestTime) : 'BEST: --';
       resultBadge.textContent = '';
       resultBadge.className = 'badge hidden';
       resultHistory.innerHTML = '';
+      btnNext.classList.add('hidden');
+      btnReplay.className = 'cta';
+      btnReplay.textContent = 'Try Again';
     } else {
       const { rec, isNewBest } = saveRunRecord(
         state.screenId,
         state.elapsedTime,
         state.perfect,
-        state.brokenLaps
+        state.brokenLaps,
+        state.wrongLoops
       );
-      resultHeading.textContent = state.title + ' COMPLETE!';
+      resultLevel.textContent = `LEVEL ${state.level} OF ${screens.length} COMPLETE`;
+      resultHeading.textContent = state.title;
       resultTime.textContent = formatSec(state.elapsedTime);
       resultBest.textContent = (isNewBest ? 'NEW BEST! ' : 'BEST: ') + formatSec(rec.bestTime);
 
       if (state.perfect) {
-        resultBadge.textContent = 'PERFECT — NO BROKEN LAPS';
+        resultBadge.textContent = 'PERFECT — FLAWLESS RUN';
         resultBadge.className = 'badge perfect';
       } else {
-        resultBadge.textContent = state.brokenLaps + ' BROKEN LAP' + (state.brokenLaps === 1 ? '' : 'S');
+        const parts = [];
+        if (state.brokenLaps > 0) parts.push(state.brokenLaps + ' BROKEN LAP' + (state.brokenLaps === 1 ? '' : 'S'));
+        if (state.wrongLoops > 0) parts.push(state.wrongLoops + ' WRONG LOOP' + (state.wrongLoops === 1 ? '' : 'S'));
+        resultBadge.textContent = parts.join(' · ') || 'COMPLETED';
         resultBadge.className = 'badge neutral';
       }
 
@@ -208,25 +260,29 @@ async function boot() {
           recent.map(r => `<span>${formatSec(r.time)}${r.perfect ? ' ★' : ''}</span>`).join('') +
           '</div>'
         : '';
+
+      if (hasNextLevel()) {
+        btnNext.classList.remove('hidden');
+        btnNext.textContent = `Next: Level ${currentLevelIdx + 2}`;
+        btnReplay.className = 'cta secondary';
+        btnReplay.textContent = 'Replay';
+      } else {
+        btnNext.classList.remove('hidden');
+        btnNext.textContent = 'Level 1';
+        btnReplay.className = 'cta secondary';
+        btnReplay.textContent = 'Replay';
+      }
     }
     resultOverlay.classList.remove('hidden');
   }
 
-  function startPlay(initialDir = null) {
+  function loadLevel(index, autoStart = false) {
     audio.unlock();
-    if (state.phase === 'start') {
-      state.phase = 'playing';
-      if (initialDir) state.car.wantDir = initialDir;
-      startOverlay.classList.add('hidden');
-      resultOverlay.classList.add('hidden');
-    } else if (state.phase === 'complete' || state.phase === 'timeout') {
-      resetRun(true);
-    }
-  }
-
-  function resetRun(autoStart = true) {
-    audio.unlock();
-    state = createChallengeState(screen, options);
+    currentLevelIdx = Math.max(0, Math.min(screens.length - 1, index));
+    currentScreen = screens[currentLevelIdx];
+    currentOptions = buildOptionsForScreen(currentScreen, overrides);
+    state = createChallengeState(currentScreen, currentOptions);
+    applyLevelTheme();
     resultOverlay.classList.add('hidden');
     if (autoStart) {
       state.phase = 'playing';
@@ -236,6 +292,32 @@ async function boot() {
       startOverlay.classList.remove('hidden');
     }
     layout();
+  }
+
+  function advanceLevel() {
+    if (hasNextLevel()) {
+      loadLevel(currentLevelIdx + 1, false);
+    } else {
+      loadLevel(0, false);
+    }
+  }
+
+  function startPlay(initialDir = null) {
+    audio.unlock();
+    if (state.phase === 'start') {
+      state.phase = 'playing';
+      if (initialDir) state.car.wantDir = initialDir;
+      startOverlay.classList.add('hidden');
+      resultOverlay.classList.add('hidden');
+    } else if (state.phase === 'complete') {
+      advanceLevel();
+    } else if (state.phase === 'timeout') {
+      resetRun(true);
+    }
+  }
+
+  function resetRun(autoStart = true) {
+    loadLevel(currentLevelIdx, autoStart);
   }
 
   const inputMgr = createInputManager({
@@ -264,9 +346,20 @@ async function boot() {
     e.preventDefault();
     startPlay();
   });
+  btnNext.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    advanceLevel();
+  });
+  btnReplay.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resetRun(true);
+  });
   resultOverlay.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    resetRun(true);
+    if (state.phase === 'complete') advanceLevel();
+    else resetRun(true);
   });
   btnRestart.addEventListener('click', () => resetRun(true));
   btnMute.addEventListener('click', () => {
@@ -286,10 +379,12 @@ async function boot() {
     const aspect = state.maze.worldWidth / state.maze.worldHeight;
     let availW, availH;
     if (portrait) {
+      const stickSize = Math.min(vw * 0.4, 260);
       availW = vw - 16;
-      availH = vh - 250; // Reserve comfortable space below board for thumb D-pad
+      availH = Math.max(180, vh - stickSize - 86); // Clear space below board for bottom-right joystick
     } else {
-      const sideSpace = Math.max(150, Math.min(vw * 0.22, 230));
+      const stickSize = Math.min(vw * 0.2, 200);
+      const sideSpace = Math.max(150, stickSize + 24);
       availW = Math.max(200, vw - sideSpace * 2);
       availH = vh - 20;
     }
@@ -328,6 +423,8 @@ async function boot() {
         audio.playLetterClaimed(ev.count);
       } else if (ev.type === 'lapBroken') {
         audio.playLapBroken();
+      } else if (ev.type === 'wrongLetter') {
+        audio.playWrong();
       } else if (ev.type === 'challengeComplete') {
         audio.playComplete(ev.perfect);
         showResultOverlay(false);
@@ -348,8 +445,10 @@ async function boot() {
       if (frameTimes.length > 180) frameTimes.shift();
     }
     const clampedDt = Math.min(rawDt, MAX_FRAME_DT);
-    accumulator += clampedDt;
-    animTimeSec += clampedDt;
+    if (!manualStepping) {
+      accumulator += clampedDt;
+      animTimeSec += clampedDt;
+    }
 
     while (!manualStepping && accumulator >= FIXED_DT) {
       const inp = scriptedInput ? scriptedInput(state) : inputMgr.poll();
@@ -358,7 +457,7 @@ async function boot() {
       accumulator -= FIXED_DT;
     }
 
-    const alpha = accumulator / FIXED_DT;
+    const alpha = manualStepping ? 0 : Math.min(1, accumulator / FIXED_DT);
     renderer.render(state, alpha, animTimeSec);
     requestAnimationFrame(frame);
   }
@@ -366,8 +465,10 @@ async function boot() {
   // Lightweight inspection & test hook (no impact on normal play)
   window.__challenge = {
     getState: () => state,
+    getScreens: () => screens,
     start: () => startPlay(),
     reset: (autoStart = true) => resetRun(autoStart),
+    loadLevel: (levelNum, autoStart = true) => loadLevel(levelNum - 1, autoStart),
     setScriptedInput: (fn) => { scriptedInput = fn; },
     setManualStepping: (v) => { manualStepping = !!v; accumulator = 0; },
     stepTicks: (n, inpFn) => {

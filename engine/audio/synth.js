@@ -1,11 +1,36 @@
-// Pure Web Audio synthesizer for StarBuggy Challenge Screens (zero external audio files).
+// Web Audio synthesizer + preloaded sound effect buffer for StarBuggy Challenge Screens.
+// Zero third-party libraries.
 
-// Bright major-pentatonic arcade scale climbing across letters 1..9
-const CLAIM_NOTES_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+// Bright major-pentatonic arcade scale climbing across letters 1..10
+const CLAIM_NOTES_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
 export function createAudioSynth(initialMuted = false) {
   let ctx = null;
   let muted = !!initialMuted;
+
+  // Preload sounds/wrong.mp3 as raw bytes right away; decode into AudioBuffer once unlocked
+  let wrongRawPromise = fetch('./sounds/wrong.mp3')
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .catch(() => null);
+  let wrongBuffer = null;
+  let wrongDecoding = false;
+
+  function ensureWrongDecoded() {
+    if (!ctx || wrongBuffer || wrongDecoding || !wrongRawPromise) return;
+    wrongDecoding = true;
+    wrongRawPromise
+      .then((buf) => {
+        if (!buf || !ctx) { wrongDecoding = false; return; }
+        return ctx.decodeAudioData(buf.slice(0));
+      })
+      .then((decoded) => {
+        if (decoded) wrongBuffer = decoded;
+        wrongDecoding = false;
+      })
+      .catch(() => {
+        wrongDecoding = false;
+      });
+  }
 
   function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -14,6 +39,7 @@ export function createAudioSynth(initialMuted = false) {
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
+    ensureWrongDecoded();
   }
 
   function tone({ freq = 440, endFreq = null, type = 'triangle', gain = 0.14, attack = 0.008, duration = 0.16, delay = 0 }) {
@@ -46,6 +72,24 @@ export function createAudioSynth(initialMuted = false) {
     tone({ freq: 280, endFreq: 135, type: 'sine', gain: 0.09, duration: 0.18 });
   }
 
+  function playWrong() {
+    if (muted || !ctx || ctx.state !== 'running') return;
+    if (wrongBuffer) {
+      const src = ctx.createBufferSource();
+      const g = ctx.createGain();
+      g.gain.value = 0.85;
+      src.buffer = wrongBuffer;
+      src.connect(g);
+      g.connect(ctx.destination);
+      src.start(0);
+      return;
+    }
+    // Trigger decode if not ready yet, and play a brief fallback buzzer tone
+    ensureWrongDecoded();
+    tone({ freq: 155, endFreq: 110, type: 'sawtooth', gain: 0.16, duration: 0.28 });
+    tone({ freq: 146, endFreq: 102, type: 'square', gain: 0.10, duration: 0.28 });
+  }
+
   function playComplete(perfect) {
     const notes = perfect
       ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
@@ -72,14 +116,20 @@ export function createAudioSynth(initialMuted = false) {
     return muted;
   }
 
+  function hasWrongBuffer() {
+    return !!wrongBuffer;
+  }
+
   return {
     unlock,
     playLetterClaimed,
     playLapBroken,
+    playWrong,
     playComplete,
     playTimerTick,
     playTimeout,
     setMuted,
     isMuted,
+    hasWrongBuffer,
   };
 }

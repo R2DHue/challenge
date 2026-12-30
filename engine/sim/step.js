@@ -4,6 +4,7 @@
 import {
   CLAIM_REVEAL_S,
   DONE_TRACK_FADE_S,
+  HINT_FLASH_S,
   INSTANT_REVERSE,
   LAP_COMPLETE_EPS,
   LAP_MAX_DURATION_S,
@@ -12,6 +13,7 @@ import {
   TURN_WINDOW_BUFFERED,
   TURN_WINDOW_RAW,
   WHEEL_DIST_PER_FRAME,
+  WRONG_UNWIND_S,
 } from './config.js';
 import {
   BLOCK_PITCH,
@@ -57,7 +59,7 @@ function canMoveDir(dir, x, y, maze) {
   return false;
 }
 
-// Next uncompleted letter in sequence (highlighted as the player's guide)
+// Next uncompleted letter in sequence
 export function getNextLetterIndex(state) {
   for (let i = 0; i < state.letters.length; i++) {
     if (!state.letters[i].claimed) return i;
@@ -65,42 +67,42 @@ export function getNextLetterIndex(state) {
   return -1;
 }
 
-function isLetterEligible(state, letter) {
-  if (!letter || letter.claimed) return false;
-  if (!state.requireOrder) return true;
-  return letter.index === getNextLetterIndex(state);
+// Any unclaimed lettered building can be painted around (out-of-order loops are
+// rejected on closure with black reverse-unwind + WRONG buzzer).
+function isLetterPaintable(letter) {
+  return !!letter && !letter.claimed;
 }
 
-function findEligibleLetterAt(state, col, row) {
+function findPaintableLetterAt(state, col, row) {
   if (col < 0 || row < 0 || col >= state.maze.buildingsPerSide || row >= state.maze.buildingsPerSide) {
     return null;
   }
   for (let i = 0; i < state.letters.length; i++) {
     const l = state.letters[i];
-    if (l.col === col && l.row === row && isLetterEligible(state, l)) {
+    if (l.col === col && l.row === row && isLetterPaintable(l)) {
       return l;
     }
   }
   return null;
 }
 
-// Eligible unclaimed lettered buildings bordering the straight segment (x0,y0) -> (x1,y1)
-function adjacentEligibleLetters(state, x0, y0, x1, y1, dir) {
+// Unclaimed lettered buildings bordering the straight segment (x0,y0) -> (x1,y1)
+function adjacentPaintableLetters(state, x0, y0, x1, y1, dir) {
   const mx = toGridCoord((x0 + x1) * 0.5);
   const my = toGridCoord((y0 + y1) * 0.5);
   const out = [];
   if (isHorizontal(dir)) {
     const rowLine = Math.round(my);
     const col = Math.floor(mx);
-    const above = findEligibleLetterAt(state, col, rowLine - 1);
-    const below = findEligibleLetterAt(state, col, rowLine);
+    const above = findPaintableLetterAt(state, col, rowLine - 1);
+    const below = findPaintableLetterAt(state, col, rowLine);
     if (above) out.push(above);
     if (below) out.push(below);
   } else {
     const colLine = Math.round(mx);
     const row = Math.floor(my);
-    const left = findEligibleLetterAt(state, colLine - 1, row);
-    const right = findEligibleLetterAt(state, colLine, row);
+    const left = findPaintableLetterAt(state, colLine - 1, row);
+    const right = findPaintableLetterAt(state, colLine, row);
     if (left) out.push(left);
     if (right) out.push(right);
   }
@@ -116,10 +118,39 @@ function insideBuildingForTurn(oldDir, newDir, cx, cy) {
   return { col, row };
 }
 
+function polylineLength(pts) {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return total;
+}
+
+// Keep the prefix of origPoints up to targetLen (erasing from the end in reverse order).
+function trimPolylinePrefix(origPoints, targetLen) {
+  if (!origPoints || origPoints.length < 2 || targetLen <= 1e-4) return [];
+  const out = [{ x: origPoints[0].x, y: origPoints[0].y }];
+  let acc = 0;
+  for (let i = 1; i < origPoints.length; i++) {
+    const a = origPoints[i - 1];
+    const b = origPoints[i];
+    const seg = Math.hypot(b.x - a.x, b.y - a.y);
+    if (acc + seg >= targetLen) {
+      const rem = targetLen - acc;
+      const t = seg > 1e-6 ? rem / seg : 0;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      return out;
+    }
+    out.push({ x: b.x, y: b.y });
+    acc += seg;
+  }
+  return out;
+}
+
 function createStroke(state, x0, y0) {
   const stroke = {
     id: state.nextStrokeId++,
-    state: 'live',     // 'live' | 'fade' | 'done'
+    state: 'live',     // 'live' | 'fade' | 'done' | 'unwind'
     alpha: 1,
     fadeDuration: TRACK_FADE_S,
     fadeElapsed: 0,
@@ -144,6 +175,16 @@ function fadeStroke(stroke, duration = TRACK_FADE_S, mode = 'fade') {
   stroke.fadeElapsed = 0;
 }
 
+function unwindStroke(stroke, duration = WRONG_UNWIND_S) {
+  if (!stroke || stroke.state !== 'live') return;
+  stroke.state = 'unwind';
+  stroke.alpha = 1;
+  stroke.unwindDuration = duration;
+  stroke.unwindElapsed = 0;
+  stroke.origPoints = stroke.points.map(p => ({ x: p.x, y: p.y }));
+  stroke.totalLength = polylineLength(stroke.origPoints);
+}
+
 function breakActiveLap(state, reason) {
   if (state.activeLap) {
     fadeStroke(state.activeLap.stroke, TRACK_FADE_S, 'fade');
@@ -166,12 +207,60 @@ function clearCandidateRun(state, countBreakIfSignificant = false, reason = 'lef
   }
 }
 
+function finishLap(state, letter) {
+  if (letter.claimed) return;
+  const nextIdx = getNextLetterIndex(state);
+  if (!state.requireOrder || letter.index === nextIdx) {
+    claimLetter(state, letter);
+  } else {
+    rejectWrongLap(state, letter, nextIdx);
+  }
+}
+
+function rejectWrongLap(state, letter, expectedIndex) {
+  if (state.activeLap) {
+    unwindStroke(state.activeLap.stroke, WRONG_UNWIND_S);
+    state.activeLap = null;
+  }
+  if (state.candidateRun) {
+    fadeStroke(state.candidateRun.stroke, TRACK_FADE_S, 'fade');
+    state.candidateRun = null;
+  }
+  state.recentBrokenLap = null;
+  state.wrongLoops += 1;
+  state.perfect = false;
+
+  const hinted = !!(state.hints && expectedIndex >= 0);
+  if (hinted) {
+    state.hintFlash = {
+      letterIndex: expectedIndex,
+      elapsed: 0,
+      duration: HINT_FLASH_S,
+    };
+  }
+
+  state.events.push({
+    type: 'wrongLetter',
+    index: letter.index,
+    char: letter.char,
+    col: letter.col,
+    row: letter.row,
+    expectedIndex,
+    expectedChar: expectedIndex >= 0 ? state.letters[expectedIndex].char : null,
+    hinted,
+  });
+}
+
 function claimLetter(state, letter) {
   if (letter.claimed) return;
   letter.claimed = true;
   letter.claimTime = state.elapsedTime;
   letter.revealProgress = 0;
   state.claimedCount += 1;
+
+  if (state.hintFlash && state.hintFlash.letterIndex === letter.index) {
+    state.hintFlash = null;
+  }
 
   if (state.activeLap) {
     fadeStroke(state.activeLap.stroke, DONE_TRACK_FADE_S, 'done');
@@ -195,11 +284,13 @@ function claimLetter(state, letter) {
   if (state.claimedCount >= state.letters.length) {
     state.phase = 'complete';
     state.car.speed = 0;
+    state.hintFlash = null;
     state.events.push({
       type: 'challengeComplete',
       elapsedTime: state.elapsedTime,
       perfect: state.perfect,
       brokenLaps: state.brokenLaps,
+      wrongLoops: state.wrongLoops,
     });
   }
 }
@@ -256,8 +347,6 @@ function processStraightSegment(state, x0, y0, x1, y1, dir) {
     return;
   }
 
-  // Also check if we started right ON an intersection and moved straight through it
-  // (detected when leaving an intersection in the same direction as entering)
   processAtomicSegment(state, x0, y0, x1, y1, dir);
 }
 
@@ -265,7 +354,7 @@ function handleStraightCross(state, ix, iy) {
   if (state.activeLap) {
     const lap = state.activeLap;
     if (lap.progress >= 4 * BLOCK_PITCH - LAP_COMPLETE_EPS) {
-      claimLetter(state, lap.letter);
+      finishLap(state, lap.letter);
       return;
     }
     state.recentBrokenLap = {
@@ -303,7 +392,7 @@ function processAtomicSegment(state, x0, y0, x1, y1, dir) {
       appendStrokePoint(lap.stroke, x1, y1);
       lap.progress += segLen;
       if (lap.progress >= 4 * BLOCK_PITCH - LAP_COMPLETE_EPS) {
-        claimLetter(state, lap.letter);
+        finishLap(state, lap.letter);
       }
       return;
     } else {
@@ -311,8 +400,8 @@ function processAtomicSegment(state, x0, y0, x1, y1, dir) {
     }
   }
 
-  // Case 2: No active lap — only paint if bordering an eligible unclaimed lettered building
-  const adj = adjacentEligibleLetters(state, x0, y0, x1, y1, dir);
+  // Case 2: No active lap — only paint if bordering an unclaimed lettered building
+  const adj = adjacentPaintableLetters(state, x0, y0, x1, y1, dir);
   if (adj.length === 0) {
     if (state.candidateRun) {
       clearCandidateRun(state, false, 'left-building');
@@ -335,7 +424,7 @@ function processAtomicSegment(state, x0, y0, x1, y1, dir) {
     clearCandidateRun(state, false, 'dir-change');
   }
 
-  // Start a fresh candidate side along the adjacent eligible lettered building(s)
+  // Start a fresh candidate side along the adjacent unclaimed lettered building(s)
   const stroke = createStroke(state, x0, y0);
   appendStrokePoint(stroke, x1, y1);
   state.candidateRun = {
@@ -387,9 +476,9 @@ function handleCornerTurn(state, oldDir, newDir, tx, ty) {
       appendStrokePoint(lap.stroke, tx, ty);
       return;
     }
-    // If the lap just reached the closing corner, claim it instead of breaking!
+    // If the lap just reached the closing corner, finish it instead of breaking!
     if (lap.progress >= 4 * BLOCK_PITCH - LAP_COMPLETE_EPS) {
-      claimLetter(state, lap.letter);
+      finishLap(state, lap.letter);
       if (state.phase !== 'playing') return;
     } else {
       // Turned away from the building being circled
@@ -397,8 +486,8 @@ function handleCornerTurn(state, oldDir, newDir, tx, ty) {
     }
   }
 
-  // Check if the building on the inside of this turn is an eligible unclaimed lettered building
-  const target = findEligibleLetterAt(state, inside.col, inside.row);
+  // Check if the building on the inside of this turn is an unclaimed lettered building
+  const target = findPaintableLetterAt(state, inside.col, inside.row);
   if (target) {
     let stroke;
     let initialProgress = 0;
@@ -441,7 +530,7 @@ function handleCornerTurn(state, oldDir, newDir, tx, ty) {
 }
 
 function updateStrokesAndReveals(state, dt) {
-  // Update fading tire-track strokes
+  // Update fading & unwinding tire-track strokes
   for (let i = state.strokes.length - 1; i >= 0; i--) {
     const s = state.strokes[i];
     if (s.state === 'fade' || s.state === 'done') {
@@ -450,6 +539,21 @@ function updateStrokesAndReveals(state, dt) {
       if (s.fadeElapsed >= s.fadeDuration) {
         state.strokes.splice(i, 1);
       }
+    } else if (s.state === 'unwind') {
+      s.unwindElapsed += dt;
+      const frac = Math.max(0, 1 - s.unwindElapsed / s.unwindDuration);
+      s.points = trimPolylinePrefix(s.origPoints, s.totalLength * frac);
+      if (s.unwindElapsed >= s.unwindDuration || s.points.length < 2) {
+        state.strokes.splice(i, 1);
+      }
+    }
+  }
+
+  // Update hint flash timer
+  if (state.hintFlash) {
+    state.hintFlash.elapsed += dt;
+    if (state.hintFlash.elapsed >= state.hintFlash.duration) {
+      state.hintFlash = null;
     }
   }
 
@@ -483,7 +587,7 @@ export function stepChallenge(state, input, dt) {
   state.tick += 1;
   state.time = state.tick * dt;
 
-  // Always animate reveals & fading strokes even right after completion
+  // Always animate reveals, hints & fading/unwinding strokes even right after completion
   updateStrokesAndReveals(state, dt);
 
   if (state.phase !== 'playing') {
@@ -648,19 +752,13 @@ export function stepChallenge(state, input, dt) {
 
     // Move remaining distance along current direction
     if (remaining > 0 && state.phase === 'playing') {
-      const v2 = DIR_VEC[car.dir];
       const oldX = car.x;
       const oldY = car.y;
-      let nx = car.x + v2.x * remaining;
-      let ny = car.y + v2.y * remaining;
-
-      if (isHorizontal(car.dir)) {
-        ny = nearestRoadCenter(ny, maze);
-      } else {
-        nx = nearestRoadCenter(nx, maze);
-      }
-
+      const v2 = DIR_VEC[car.dir];
+      let nx = oldX + v2.x * remaining;
+      let ny = oldY + v2.y * remaining;
       let hitBorder = false;
+
       if (nx < maze.minRoad) { nx = maze.minRoad; hitBorder = true; }
       if (nx > maze.maxRoad) { nx = maze.maxRoad; hitBorder = true; }
       if (ny < maze.minRoad) { ny = maze.minRoad; hitBorder = true; }
