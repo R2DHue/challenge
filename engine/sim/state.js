@@ -3,7 +3,7 @@
 import {
   BASE_CRUISE_SPEED,
   DEFAULT_PAINT_COLOR,
-  DEFAULT_SPEED_FACTOR,
+  STARBUGGY_SPEED_PERCENT,
   DEFAULT_TIME_LIMIT_S,
   DEFAULT_TURN_BUFFER_MS,
   REFERENCE_MAZE_SIZE,
@@ -19,9 +19,10 @@ export function createChallengeState(screen, options = {}) {
   const mazeSize = screen.mazeSize || 8;
   const maze = createMaze(mazeSize);
 
-  const speedFactor = options.speedFactor ?? DEFAULT_SPEED_FACTOR;
+  const speedFactor = options.speedFactor ?? 1.0; // Optional URL multiplier; 1 = use STARBUGGY_SPEED_PERCENT unchanged
   const pacingRatio = mazeSize / REFERENCE_MAZE_SIZE; // 8/9 for 8x8 board
-  const cruiseSpeed = BASE_CRUISE_SPEED * pacingRatio * speedFactor;
+  const speedPercent = options.speedPercent ?? STARBUGGY_SPEED_PERCENT;
+  const cruiseSpeed = BASE_CRUISE_SPEED * pacingRatio * (speedPercent / 100) * speedFactor;
 
   const turnBufferMs = options.turnBufferMs ?? DEFAULT_TURN_BUFFER_MS;
   const requireOrder = options.requireOrder ?? REQUIRE_ORDER;
@@ -63,8 +64,10 @@ export function createChallengeState(screen, options = {}) {
 
     // Tunables active for this run
     cruiseSpeed,
+    speedPercent,
     speedFactor,
     turnBufferMs,
+    rememberTurnUntilNext: options.rememberTurnUntilNext ?? true,
     requireOrder,
     timerOn,
     timeLimitSec,

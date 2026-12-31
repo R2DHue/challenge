@@ -34,6 +34,12 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
   let swipeDir = null;
   let swipeExpireAt = 0;
 
+  // Remember a direction even if it is pressed and released between two simulation steps.
+  let pendingDir = null;
+  let prevGamepadDir = null;
+  let dpadOrder = [];
+  let dpadGamepad = null;
+
   let pendingPause = false;
   let prevGpPause = false;
   let prevGpAction = false;
@@ -74,7 +80,10 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     const dir = KEY_TO_DIR[e.code] || KEY_TO_DIR[e.key];
     if (dir) {
       e.preventDefault();
-      if (!keyStack.includes(dir)) keyStack.push(dir);
+      if (!keyStack.includes(dir)) {
+        keyStack.push(dir);
+        if (!padDir) pendingDir = dir;
+      }
       syncVisual();
       if (onAction) onAction('dir', dir);
       return;
@@ -115,6 +124,7 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
   }
 
   function onBlur() {
+    pendingDir = null;
     keyStack.length = 0;
     if (pid !== null) padRel();
     padDir = null;
@@ -144,7 +154,10 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
       const prev = padDir;
       padDir = Math.hypot(dx, dy) < r.width * 0.065 ? null : dir4(dx, dy, padDir);
       syncVisual();
-      if (padDir && padDir !== prev && onAction) onAction('dir', padDir);
+      if (padDir && padDir !== prev) {
+        pendingDir = padDir;
+        if (onAction) onAction('dir', padDir);
+      }
     }
 
     pad.addEventListener('pointerdown', (e) => {
@@ -216,6 +229,7 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
           : (dy > 0 ? 'down' : 'up');
         swipeDir = dir;
         swipeExpireAt = performance.now() + 180;
+        if (!padDir) pendingDir = dir;
         sx = e.clientX;
         sy = e.clientY;
         if (onAction) onAction('dir', dir);
@@ -239,11 +253,20 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
       const gp = pads[i];
       if (!gp || !gp.connected) continue;
       const b = gp.buttons || [];
-      if (b[12]?.pressed) dir = 'up';
-      else if (b[13]?.pressed) dir = 'down';
-      else if (b[14]?.pressed) dir = 'left';
-      else if (b[15]?.pressed) dir = 'right';
-      else if (gp.axes && gp.axes.length >= 2) {
+      if (dpadGamepad !== i) {
+        dpadOrder = [];
+        dpadGamepad = i;
+      }
+      // If D-pad directions overlap while rolling from one to another, the newest press wins.
+      const dpad = [['up', 12], ['down', 13], ['left', 14], ['right', 15]];
+      const pressed = dpad.filter(([, index]) => b[index]?.pressed).map(([d]) => d);
+      dpadOrder = dpadOrder.filter((d) => pressed.includes(d));
+      for (const d of pressed) {
+        if (!dpadOrder.includes(d)) dpadOrder.push(d);
+      }
+      if (dpadOrder.length) {
+        dir = dpadOrder[dpadOrder.length - 1];
+      } else if (gp.axes && gp.axes.length >= 2) {
         const ax = gp.axes[0], ay = gp.axes[1];
         if (Math.hypot(ax, ay) > STICK_DEADZONE) {
           dir = Math.abs(ax) >= Math.abs(ay)
@@ -261,6 +284,11 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     prevGpPause = gpPause;
     prevGpAction = gpAction;
 
+    if (dir && dir !== prevGamepadDir) {
+      const other = padDir || swipeDir || (keyStack.length ? keyStack[keyStack.length - 1] : null);
+      if (!other) pendingDir = dir;
+    }
+    prevGamepadDir = dir;
     return dir;
   }
 
@@ -269,7 +297,11 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     if (swipeDir && performance.now() > swipeExpireAt) {
       swipeDir = null;
     }
-    const activeDir = padDir || swipeDir || (keyStack.length ? keyStack[keyStack.length - 1] : null) || gpDir;
+    const currentDir = padDir || swipeDir || (keyStack.length ? keyStack[keyStack.length - 1] : null) || gpDir;
+    // If the control was released before this step, still deliver its brief press once.
+    // A control that is still held continues to send its direction on every step.
+    const activeDir = pendingDir || currentDir;
+    pendingDir = null;
     const pausePressed = pendingPause;
     pendingPause = false;
 
@@ -289,5 +321,9 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     document.removeEventListener('visibilitychange', onVisibilityChange);
   }
 
-  return { poll, destroy };
+  function clearPending() {
+    pendingDir = null;
+  }
+
+  return { poll, sample: pollGamepad, clearPending, destroy };
 }

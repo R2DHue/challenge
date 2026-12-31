@@ -1,3 +1,15 @@
+// ============================================================================
+// STARBUGGY SPEED — change only the number below, then save/commit this file.
+//   100    = original standard speed (66.67 game units per second on 8x8)
+//   90     = 10% slower (60 game units per second)
+//   88.875 = 11.125% slower (decimals are allowed)
+//   80     = 20% slower
+//   110    = 10% faster
+// Enter a number greater than 0, without quotes or a percent sign.
+// Challenge Screens always drive at this constant speed (no inertia).
+// ============================================================================
+export const STARBUGGY_SPEED_PERCENT = 90;
+
 // Tunable gameplay constants for StarBuggy Challenge Screens.
 // Every value here can be tweaked directly or overridden via URL parameters.
 
@@ -6,13 +18,13 @@ export const FIXED_DT = 1 / 60;              // 60 Hz deterministic simulation s
 // Driving speed & 8x8 pacing (matches StarBuggy rulebook "8x8 Pacing")
 export const BASE_CRUISE_SPEED = 75.0;       // 9x9 reference cruise speed (game units/sec)
 export const REFERENCE_MAZE_SIZE = 9;        // 9x9 reference grid for pacing ratio
-export const DEFAULT_SPEED_FACTOR = 1.0;     // URL override: ?speed=<factor>
 export const CAR_SIZE = 9.4;                 // Drawn StarBuggy size (game units)
 export const WHEEL_DIST_PER_FRAME = 2.0;     // Distance per wheel animation frame
 
 // Buffered turns & corner forgiveness (makes steering crisp on touch, keyboard & gamepad)
-export const DEFAULT_TURN_BUFFER_MS = 260;   // URL override: ?turnbuffer=<ms> (0 = off)
-export const TURN_WINDOW_BUFFERED = 4.5;     // Corner forgiveness window when buffer is on (game units)
+export const DEFAULT_TURN_BUFFER_MS = 260;   // Released turns: at least this long and until next intersection; ?turnbuffer=<ms> (0 = off)
+export const TURN_WINDOW_BUFFERED = 4.5;     // Early corner forgiveness window when buffer is on (game units)
+export const LATE_TURN_MS = 150;            // Late press forgiveness: snap back to the corner just passed (milliseconds)
 export const TURN_WINDOW_RAW = 1.5;          // Minimal snap window when ?turnbuffer=0 (game units)
 export const INSTANT_REVERSE = true;         // 180-degree reverse happens immediately with no skid lag
 

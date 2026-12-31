@@ -3,7 +3,6 @@
 
 import {
   DEFAULT_PAINT_COLOR,
-  DEFAULT_SPEED_FACTOR,
   DEFAULT_TIME_LIMIT_S,
   DEFAULT_TURN_BUFFER_MS,
   FIXED_DT,
@@ -48,7 +47,13 @@ function parseParams(data) {
   const speedRaw = parseFloat(sp.get('speed') || '');
   const speedFactor = Number.isFinite(speedRaw) && speedRaw > 0
     ? Math.max(0.25, Math.min(3.0, speedRaw))
-    : DEFAULT_SPEED_FACTOR;
+    : 1.0;
+
+  // Optional absolute percentage override: ?speedpercent=88.875
+  const speedPercentRaw = Number(sp.get('speedpercent'));
+  const speedPercent = sp.has('speedpercent') && Number.isFinite(speedPercentRaw) && speedPercentRaw > 0
+    ? speedPercentRaw
+    : undefined;
 
   const orderRaw = sp.get('order');
   const requireOrder = orderRaw !== null ? (orderRaw === '1' || orderRaw === 'true') : REQUIRE_ORDER;
@@ -74,7 +79,9 @@ function parseParams(data) {
       timerOn,
       timeLimitOverride,
       turnBufferMs,
+      rememberTurnUntilNext: tbRaw === null || turnBufferMs === DEFAULT_TURN_BUFFER_MS,
       speedFactor,
+      speedPercent,
       requireOrder,
       hintsOverride,
       lookOverride,
@@ -89,7 +96,9 @@ function buildOptionsForScreen(screen, overrides) {
     timerOn: overrides.timerOn,
     timeLimitSec: overrides.timeLimitOverride ?? screen.parTimeSec ?? DEFAULT_TIME_LIMIT_S,
     turnBufferMs: overrides.turnBufferMs,
+    rememberTurnUntilNext: overrides.rememberTurnUntilNext,
     speedFactor: overrides.speedFactor,
+    speedPercent: overrides.speedPercent,
     requireOrder: overrides.requireOrder,
     hints: overrides.hintsOverride !== null ? overrides.hintsOverride : (screen.hints !== false),
     look: overrides.lookOverride || screen.look || 'blue',
@@ -450,6 +459,9 @@ async function boot() {
       animTimeSec += clampedDt;
     }
 
+    // Sample the controller on every display refresh, even 120 Hz frames with no simulation step.
+    if (!manualStepping && !scriptedInput) inputMgr.sample();
+
     while (!manualStepping && accumulator >= FIXED_DT) {
       const inp = scriptedInput ? scriptedInput(state) : inputMgr.poll();
       stepChallenge(state, inp, FIXED_DT);
@@ -495,7 +507,7 @@ async function boot() {
 
   // Register PWA service worker
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
 
   requestAnimationFrame(frame);

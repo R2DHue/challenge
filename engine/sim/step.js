@@ -6,6 +6,7 @@ import {
   DONE_TRACK_FADE_S,
   HINT_FLASH_S,
   INSTANT_REVERSE,
+  LATE_TURN_MS,
   LAP_COMPLETE_EPS,
   LAP_MAX_DURATION_S,
   STALL_GRACE_S,
@@ -36,6 +37,29 @@ const OPPOSITE = {
   left: 'right',
   right: 'left',
 };
+
+// Late forgiveness is measured in time so it stays fair when the speed changes.
+// Keep it below half a block so the corner just passed is unambiguous.
+function getLateTurnWindow(state) {
+  if (state.turnBufferMs <= 0) return TURN_WINDOW_RAW;
+  return Math.min(
+    BLOCK_PITCH * 0.45,
+    Math.max(TURN_WINDOW_BUFFERED, state.cruiseSpeed * LATE_TURN_MS / 1000)
+  );
+}
+
+function getPaintRestoreWindow(state) {
+  return Math.max(TURN_WINDOW_BUFFERED, getLateTurnWindow(state)) + 1.5;
+}
+
+function distanceToNextIntersection(car) {
+  const horiz = isHorizontal(car.dir);
+  const cur = horiz ? car.x : car.y;
+  const sign = horiz ? DIR_VEC[car.dir].x : DIR_VEC[car.dir].y;
+  const g = toGridCoord(cur);
+  const k = sign > 0 ? Math.ceil(g - 1e-6) : Math.floor(g + 1e-6);
+  return Math.max(0, Math.abs(roadCenter(k) - cur));
+}
 
 function isHorizontal(dir) {
   return dir === 'left' || dir === 'right';
@@ -313,8 +337,43 @@ function processStraightSegment(state, x0, y0, x1, y1, dir) {
   const segLen = Math.hypot(x1 - x0, y1 - y0);
   if (segLen < 1e-4) return;
 
+  // The previous movement step may have ended exactly on an intersection.
+  // If the car now continues straight, treat leaving it like crossing it mid-step.
+  const pending = state.pendingStraightCross;
+  state.pendingStraightCross = null;
+  if (pending && pending.dir === dir && Math.hypot(pending.x - x0, pending.y - y0) < 0.001) {
+    handleStraightCross(state, pending.x, pending.y);
+    if (state.recentBrokenLap && !state.activeLap &&
+        state.recentBrokenLap.crossX === pending.x && state.recentBrokenLap.crossY === pending.y) {
+      state.recentBrokenLap.atDist = pending.atDist;
+    }
+    if (state.recentCandidate && !state.candidateRun &&
+        state.recentCandidate.crossX === pending.x && state.recentCandidate.crossY === pending.y) {
+      state.recentCandidate.atDist = pending.atDist;
+    }
+    if (state.phase !== 'playing') return;
+  }
+
+  processStraightSegmentInner(state, x0, y0, x1, y1, dir);
+  if (state.phase !== 'playing') return;
+
+  const horiz = isHorizontal(dir);
+  const end = horiz ? x1 : y1;
+  const k = Math.round(toGridCoord(end));
+  if (Math.abs(toGridCoord(end) - k) <= 1e-5) {
+    const center = roadCenter(k);
+    state.pendingStraightCross = {
+      x: horiz ? center : x0,
+      y: horiz ? y1 : center,
+      dir,
+      atDist: state.car.distTraveled - Math.abs(end - center),
+    };
+  }
+}
+
+function processStraightSegmentInner(state, x0, y0, x1, y1, dir) {
   // Check if this segment passes straight through an interior intersection
-  // (only intersections strictly between p0 and p1; endpoints are handled by turn/next tick)
+  // (intersections strictly between p0 and p1; exact endpoints are handled above)
   const horiz = isHorizontal(dir);
   const a0 = toGridCoord(horiz ? x0 : y0);
   const a1 = toGridCoord(horiz ? x1 : y1);
@@ -363,6 +422,7 @@ function handleStraightCross(state, ix, iy) {
       crossY: iy,
       atDist: state.car.distTraveled,
       wasPerfect: state.perfect,
+      firstOvershootStrokeId: state.nextStrokeId,
     };
     breakActiveLap(state, 'passed-corner');
   }
@@ -437,6 +497,7 @@ function processAtomicSegment(state, x0, y0, x1, y1, dir) {
 }
 
 function handleCornerTurn(state, oldDir, newDir, tx, ty) {
+  state.pendingStraightCross = null;
   const v0 = DIR_VEC[oldDir];
   const v1 = DIR_VEC[newDir];
   const cross = v0.x * v1.y - v0.y * v1.x; // +1 CW, -1 CCW
@@ -451,7 +512,7 @@ function handleCornerTurn(state, oldDir, newDir, tx, ty) {
     const rb = state.recentBrokenLap;
     if (
       Math.hypot(rb.crossX - tx, rb.crossY - ty) < 0.5 &&
-      state.car.distTraveled - rb.atDist <= TURN_WINDOW_BUFFERED + 1.5 &&
+      state.car.distTraveled - rb.atDist <= getPaintRestoreWindow(state) &&
       rb.lap.letter.col === inside.col &&
       rb.lap.letter.row === inside.row &&
       rb.lap.turn === turn
@@ -459,6 +520,11 @@ function handleCornerTurn(state, oldDir, newDir, tx, ty) {
       rb.lap.stroke.state = 'live';
       rb.lap.stroke.alpha = 1;
       rb.lap.stroke.fadeElapsed = 0;
+      if (rb.firstOvershootStrokeId !== undefined) {
+        state.strokes = state.strokes.filter(stroke =>
+          stroke.id < rb.firstOvershootStrokeId || stroke === rb.lap.stroke);
+        state.candidateRun = null;
+      }
       state.activeLap = rb.lap;
       state.brokenLaps = Math.max(0, state.brokenLaps - 1);
       state.perfect = rb.wasPerfect;
@@ -496,7 +562,7 @@ function handleCornerTurn(state, oldDir, newDir, tx, ty) {
       ? state.candidateRun
       : (state.recentCandidate &&
           Math.hypot(state.recentCandidate.crossX - tx, state.recentCandidate.crossY - ty) < 0.5 &&
-          state.car.distTraveled - state.recentCandidate.atDist <= TURN_WINDOW_BUFFERED + 1.5 &&
+          state.car.distTraveled - state.recentCandidate.atDist <= getPaintRestoreWindow(state) &&
           state.recentCandidate.letters.some(l => l.index === target.index)
           ? state.recentCandidate
           : null);
@@ -625,7 +691,10 @@ export function stepChallenge(state, input, dt) {
       car.wantTimer = 0;
     } else {
       car.wantTimer = Math.max(0, car.wantTimer - dt);
-      if (car.wantTimer <= 0) {
+      const waitingForNext = state.rememberTurnUntilNext &&
+        Number.isFinite(car.wantTargetDist) &&
+        car.distTraveled <= car.wantTargetDist + 1e-4;
+      if (car.wantTimer <= 0 && !waitingForNext) {
         car.wantDir = null;
       }
     }
@@ -641,6 +710,7 @@ export function stepChallenge(state, input, dt) {
       car.wantDir = null;
       car.wantTimer = 0;
       if (INSTANT_REVERSE) {
+        state.pendingStraightCross = null;
         car.dir = held;
         car.speed = state.cruiseSpeed;
         breakActiveLap(state, 'reversed');
@@ -648,9 +718,10 @@ export function stepChallenge(state, input, dt) {
         state.events.push({ type: 'reverse', dir: held });
       }
     } else {
-      // Perpendicular turn request: store in turn buffer
+      // Perpendicular turn request: refresh on every tick while held
       car.wantDir = held;
       car.wantTimer = bufferSec > 0 ? bufferSec : dt;
+      car.wantTargetDist = car.distTraveled + distanceToNextIntersection(car);
     }
   }
 
@@ -695,28 +766,29 @@ export function stepChallenge(state, input, dt) {
     const horiz = isHorizontal(car.dir);
     const v = DIR_VEC[car.dir];
 
-    // Check if a buffered perpendicular turn can execute at a nearby/crossed intersection
+    // Check if a buffered perpendicular turn can execute at a nearby/crossed intersection.
+    // Visit intersections in travel order, including every intersection crossed by this step.
     if (car.wantDir) {
       const curCoord = horiz ? car.x : car.y;
-      const nextCoord = curCoord + (horiz ? v.x : v.y) * remaining;
-
-      const nearCenter = nearestRoadCenter(curCoord, maze);
-      const distToNear = Math.abs(curCoord - nearCenter);
-      const crossedNear = (curCoord - nearCenter) * (nextCoord - nearCenter) <= 0;
-
       const stepSign = horiz ? v.x : v.y;
-      const aheadIdx = stepSign > 0
-        ? Math.ceil((curCoord - BORDER_PAD - 1e-6) / BLOCK_PITCH)
-        : Math.floor((curCoord - BORDER_PAD + 1e-6) / BLOCK_PITCH);
-      const clampedAhead = Math.max(0, Math.min(maze.buildingsPerSide, aheadIdx));
-      const aheadCenter = roadCenter(clampedAhead);
-      const crossedAhead = (curCoord - aheadCenter) * (nextCoord - aheadCenter) <= 0;
+      const lateWindow = getLateTurnWindow(state);
 
       let turnCenter = null;
-      if (distToNear <= turnWindow || crossedNear) {
-        turnCenter = nearCenter;
-      } else if (crossedAhead) {
-        turnCenter = aheadCenter;
+      for (let n = 0; n <= maze.buildingsPerSide; n++) {
+        const k = stepSign > 0 ? n : maze.buildingsPerSide - n;
+        const center = roadCenter(k);
+        const delta = (center - curCoord) * stepSign; // > 0: ahead; < 0: already passed
+        if (delta > Math.max(turnWindow, remaining) + 1e-6) break;
+        const eligible = delta < 0
+          ? -delta <= lateWindow + 1e-6
+          : delta <= Math.max(turnWindow, remaining) + 1e-6;
+        if (!eligible) continue;
+        const tx = horiz ? center : car.x;
+        const ty = horiz ? car.y : center;
+        if (canMoveDir(car.wantDir, tx, ty, maze)) {
+          turnCenter = center;
+          break;
+        }
       }
 
       if (turnCenter !== null) {
