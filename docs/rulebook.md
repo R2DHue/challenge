@@ -36,8 +36,8 @@ Paint around each lettered building in order, in one continuous motion. Reversin
 Three original candidate tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'B'`, or `'C'`, and `?tune=A|B|C` overrides that choice.
 
 - A is bright and bouncy: C major, 148 BPM, chords I–V–vi–IV, form AABA.
-- B is sweet and lyrical: F major, 136 BPM, chords I–vi–IV–V, form ABAC.
-- C is jaunty: G major, 140 BPM, chords I–IV–I–V, form AABA, with a consistent light swing on offbeat eighths.
+- B is sweet and lyrical: F major, 144 BPM, chords I–vi–IV–V, form ABAC.
+- C is jaunty: G major, 140 BPM, chords I–IV–I–V, form AABA.
 
 Each tune is 8 bars. The accompaniment keeps a continuous eighth-note pulse, and the lead is nearly legato.
 The music plays only while the StarBuggy moves during an active Challenge Screen.

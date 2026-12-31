@@ -38,7 +38,7 @@ const A_CHORDS = [
 ];
 
 // ---------------------------------------------------------------------------
-// Tune B — sweet and lyrical. F major, 136 BPM. I–vi–IV–V, ABAC, 8 bars.
+// Tune B — sweet and lyrical. F major, 144 BPM. I–vi–IV–V, ABAC, 8 bars.
 // Longer notes, a gentle arch, question ends on G, answer resolves to F.
 // ---------------------------------------------------------------------------
 const B_LEAD = [
@@ -64,14 +64,14 @@ const B_CHORDS = [
 
 // ---------------------------------------------------------------------------
 // Tune C — jaunty. G major, 140 BPM. I–IV–I–V, AABA, 8 bars.
-// Consistent light swing on the offbeat eighths; bass stays on straight eighths.
+// Straight, even eighth notes throughout, so the pulse never leans.
 // Hook repeats, question ends on D, answer resolves to G.
 // ---------------------------------------------------------------------------
 const C_LEAD = [
   [[0,'G4',2],[2,'B4',2],[4,'D5',2],[6,'B4',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
-  [[0,'E5',2],[2,'C5',2],[4,'E5',2],[6,'C5',2],[8,'G4',2],[10,'A4',2],[12,'B4',2],[14,'D5',2]],
+  [[0,'D5',2],[2,'E5',2],[4,'C5',2],[6,'E5',2],[8,'B4',2],[10,'A4',2],[12,'B4',2],[14,'D5',2]],
   [[0,'G4',2],[2,'B4',2],[4,'D5',2],[6,'B4',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
-  [[0,'E5',2],[2,'C5',2],[4,'E5',2],[6,'C5',2],[8,'G4',2],[10,'A4',2],[12,'B4',2],[14,'D5',2]],
+  [[0,'D5',2],[2,'E5',2],[4,'C5',2],[6,'E5',2],[8,'B4',2],[10,'A4',2],[12,'B4',2],[14,'D5',2]],
   [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'E5',2],[10,'D5',2],[12,'B4',2],[14,'G4',2]],
   [[0,'C5',2],[2,'B4',2],[4,'A4',2],[6,'G4',2],[8,'G4',2],[10,'B4',2],[12,'C5',2],[14,'D5',2]],
   [[0,'G4',2],[2,'B4',2],[4,'D5',2],[6,'B4',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
@@ -121,12 +121,12 @@ export const MOVE_TUNES = {
     form: 'AABA', chords: A_CHORDS, lead: A_LEAD, leadDuty: 0.25, arpStyle: 'eighths',
   }),
   B: makeTune({
-    id: 'B', title: 'Sweet and lyrical', key: 'F major', tempo: 136,
+    id: 'B', title: 'Sweet and lyrical', key: 'F major', tempo: 144,
     form: 'ABAC', chords: B_CHORDS, lead: B_LEAD, leadDuty: 0.5, arpStyle: 'offbeat',
   }),
   C: makeTune({
     id: 'C', title: 'Jaunty', key: 'G major', tempo: 140,
-    form: 'AABA', chords: C_CHORDS, lead: C_LEAD, swing: 0.62, leadDuty: 0.25, arpStyle: 'offbeat', bassWalk: true,
+    form: 'AABA', chords: C_CHORDS, lead: C_LEAD, swing: 0, leadDuty: 0.25, arpStyle: 'offbeat', bassWalk: true,
   }),
 };
 

@@ -35,7 +35,7 @@ export const GAMEPAD_STICK_HYSTERESIS = 1.35;    // Other axis must be this many
 // Movement music — plays only while the StarBuggy is moving
 export const MOVE_MUSIC_ON = true;             // true = music on; false = music off; URL: ?music=0 or ?music=1
 export const MOVE_MUSIC_VOLUME = 0.45;         // Music volume from 0 (silent) to 1 (full music level)
-export const MOVE_MUSIC_TEMPO_BPM = 0;         // 0 = use the selected tune's own tempo (A 148, B 136, C 140). A positive value overrides it
+export const MOVE_MUSIC_TEMPO_BPM = 0;         // 0 = use the selected tune's own tempo (A 148, B 144, C 140). A positive value overrides it
 export const MOVE_MUSIC_FAST_ON = false;       // Optional faster version of the same tune
 export const MOVE_MUSIC_FAST_MULTIPLIER = 1.5; // Tempo multiplier when MOVE_MUSIC_FAST_ON is true
 export const MOVE_MUSIC_TUNE = 'A';            // Which movement tune plays: 'A' bright and bouncy, 'B' sweet and lyrical, 'C' jaunty. URL: ?tune=A|B|C

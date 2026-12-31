@@ -62,8 +62,8 @@ Pause, leaving the page, mute, and the end of a level stop it immediately.
 Restarting or changing levels starts the selected tune from the beginning.
 
 - **A — bright and bouncy:** C major, 148 BPM, I–V–vi–IV, AABA.
-- **B — sweet and lyrical:** F major, 136 BPM, I–vi–IV–V, ABAC.
-- **C — jaunty:** G major, 140 BPM, I–IV–I–V, AABA, with a light consistent swing.
+- **B — sweet and lyrical:** F major, 144 BPM, I–vi–IV–V, ABAC.
+- **C — jaunty:** G major, 140 BPM, I–IV–I–V, AABA.
 
 Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `MOVE_MUSIC_ON = true` — Enable or disable movement music.
