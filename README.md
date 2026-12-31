@@ -54,17 +54,25 @@ See [the Challenge rulebook](./docs/rulebook.md) for the complete steering and b
 
 ## Movement Music
 
-An original, bouncy 8-bar tune in D major plays only while the StarBuggy moves.
-It is synthesized with Web Audio, stops with a short fade when the car stops, and resumes
-from the same position. The music ducks beneath WRONG and lap sound effects.
-Restarting or changing levels starts the tune from the beginning.
+Three original candidate tunes can play while the StarBuggy moves. The default is **A**.
+Each tune has a steady tempo and a continuous eighth-note accompaniment.
+The music stops shortly after the car stops, and resumes from the same position.
+Stops shorter than `MOVE_MUSIC_STOP_HOLD_MS` do not interrupt it.
+Pause, leaving the page, mute, and the end of a level stop it immediately.
+Restarting or changing levels starts the selected tune from the beginning.
+
+- **A — bright and bouncy:** C major, 148 BPM, I–V–vi–IV, AABA.
+- **B — sweet and lyrical:** F major, 136 BPM, I–vi–IV–V, ABAC.
+- **C — jaunty:** G major, 140 BPM, I–IV–I–V, AABA, with a light consistent swing.
 
 Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `MOVE_MUSIC_ON = true` — Enable or disable movement music.
 - `MOVE_MUSIC_VOLUME = 0.45` — Music volume, from 0 to 1.
-- `MOVE_MUSIC_TEMPO_BPM = 144` — Tempo in beats per minute.
+- `MOVE_MUSIC_TEMPO_BPM = 0` — `0` uses the selected tune's own tempo. A positive value overrides it.
 - `MOVE_MUSIC_FAST_ON = false` — Enable the faster version of the same tune.
 - `MOVE_MUSIC_FAST_MULTIPLIER = 1.5` — Faster-version tempo multiplier.
+- `MOVE_MUSIC_TUNE = 'A'` — Choose `'A'`, `'B'`, or `'C'`.
+- `MOVE_MUSIC_STOP_HOLD_MS = 320` — Keep playing through stops shorter than this many milliseconds.
 
 ## Levels (19)
 
@@ -106,6 +114,7 @@ Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `?speedpercent=<percent>` — Temporarily replace `STARBUGGY_SPEED_PERCENT`, using the same percentage scale (e.g. `?speedpercent=88.875`). Remove the URL parameter to return to the saved setting.
 - `?look=blue|black|night` — Board color look (default `blue`).
 - `?music=0` — Disable movement music only (`?music=1` enables it).
+- `?tune=A|B|C` — Choose a movement tune for this visit.
 - `?muted=1` — Start with all sound muted.
 
 ## Architecture & Tests

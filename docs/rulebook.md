@@ -33,10 +33,17 @@ Paint around each lettered building in order, in one continuous motion. Reversin
 
 ## Movement music
 
-An original D-major tune loops every 8 bars, with a variation in bars 5–8.
-It plays only when the StarBuggy moves during an active Challenge Screen.
-Stopping against a wall, pausing the game, hiding the page, or ending the level fades the music out in 15 ms.
+Three original candidate tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'B'`, or `'C'`, and `?tune=A|B|C` overrides that choice.
+
+- A is bright and bouncy: C major, 148 BPM, chords I–V–vi–IV, form AABA.
+- B is sweet and lyrical: F major, 136 BPM, chords I–vi–IV–V, form ABAC.
+- C is jaunty: G major, 140 BPM, chords I–IV–I–V, form AABA, with a consistent light swing on offbeat eighths.
+
+Each tune is 8 bars. The accompaniment keeps a continuous eighth-note pulse, and the lead is nearly legato.
+The music plays only while the StarBuggy moves during an active Challenge Screen.
+If the car stops, the music keeps going for `MOVE_MUSIC_STOP_HOLD_MS` (320 ms) and then fades out in 18 ms.
+If the car moves again before that hold ends, the music continues without a break.
+Pause, hiding the page, mute, and the end of a level stop the music immediately.
 When movement resumes during the same run, the tune continues from its saved position.
 A restart or level change resets it to the beginning.
-The music is quieter than the sound effects and ducks further during WRONG, broken-lap, and letter-claimed sounds.
 `MOVE_MUSIC_ON`, `?music=0`, the mute button, and `?muted=1` are respected.

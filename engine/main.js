@@ -75,6 +75,8 @@ function parseParams(data) {
   const muted = sp.get('muted') === '1';
   const musicParam = sp.get('music');
   const musicEnabled = musicParam === '0' ? false : musicParam === '1' ? true : MOVE_MUSIC_ON;
+  const tuneParam = (sp.get('tune') || '').toUpperCase();
+  const musicTune = tuneParam === 'A' || tuneParam === 'B' || tuneParam === 'C' ? tuneParam : undefined;
 
   return {
     levelIndex,
@@ -92,6 +94,7 @@ function parseParams(data) {
     },
     muted,
     musicEnabled,
+    musicTune,
   };
 }
 
@@ -172,7 +175,7 @@ async function boot() {
   const screensData = await screensResp.json();
   const carShapes = await carResp.json();
   const screens = screensData.screens || [];
-  const { levelIndex: initialLevelIndex, overrides, muted, musicEnabled } = parseParams(screensData);
+  const { levelIndex: initialLevelIndex, overrides, muted, musicEnabled, musicTune } = parseParams(screensData);
 
   const canvas = document.getElementById('stage');
   const dpad = document.getElementById('dpad');
@@ -198,7 +201,7 @@ async function boot() {
   let state = createChallengeState(currentScreen, currentOptions);
 
   const renderer = createCanvas2DRenderer(canvas, carShapes);
-  const audio = createAudioSynth(muted, { musicEnabled });
+  const audio = createAudioSynth(muted, { musicEnabled, tune: musicTune });
 
   function applyLevelTheme() {
     document.documentElement.style.setProperty('--paint', currentOptions.paintColor);
@@ -431,11 +434,13 @@ async function boot() {
   let manualStepping = false;
 
   function updateMovementMusic() {
+    const active = state.phase === 'playing' && !state.paused && !document.hidden;
+    if (!active) {
+      audio.updateMusic(false, { immediate: true });
+      return;
+    }
     const moved = Math.hypot(state.car.x - state.car.prevX, state.car.y - state.car.prevY) > 1e-5;
-    audio.updateMusic(
-      state.phase === 'playing' && !state.paused && !document.hidden &&
-      state.car.speed > 0 && moved
-    );
+    audio.updateMusic(state.car.speed > 0 && moved);
   }
 
   function consumeEvents() {
@@ -483,7 +488,7 @@ async function boot() {
       accumulator -= FIXED_DT;
     }
 
-    if (state.phase !== 'playing' || state.paused || document.hidden) audio.updateMusic(false);
+    if (state.phase !== 'playing' || state.paused || document.hidden) audio.updateMusic(false, { immediate: true });
     const alpha = manualStepping ? 0 : Math.min(1, accumulator / FIXED_DT);
     renderer.render(state, alpha, animTimeSec);
     requestAnimationFrame(frame);
@@ -523,7 +528,7 @@ async function boot() {
 
   window.__challenge.getMusicState = () => audio.getMusicState();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) audio.updateMusic(false);
+    if (document.hidden) audio.updateMusic(false, { immediate: true });
   });
 
   // Register PWA service worker

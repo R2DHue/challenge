@@ -1,54 +1,148 @@
-// Original movement music for StarBuggy Challenge Screens: D major, 8 bars of 4/4.
+// Original movement music for StarBuggy Challenge Screens.
+// Three candidate tunes, selected by MOVE_MUSIC_TUNE in engine/sim/config.js or ?tune=A|B|C.
 // Each note is [sixteenth-step within the bar, note name, length in sixteenth-steps].
-// Bars 1-4 state the tune; bars 5-8 answer with a higher variation.
+// Accompaniment is continuous eighth notes. Lead notes are nearly legato.
 
-const LEAD = [
-  [[0,'A4',2],[3,'D5',2],[5,'E5',2],[8,'F#5',2],[10,'E5',1],[12,'D5',3]],
-  [[0,'B4',2],[3,'D5',2],[5,'G5',2],[8,'F#5',2],[10,'D5',1],[12,'B4',3]],
-  [[0,'F#5',2],[3,'F#5',1],[4,'E5',2],[6,'D5',2],[8,'B4',2],[11,'D5',2],[13,'E5',2]],
-  [[0,'C#5',3],[3,'E5',2],[6,'A5',2],[9,'G5',2],[11,'E5',2],[14,'C#5',1]],
+import {
+  MOVE_MUSIC_FAST_MULTIPLIER,
+  MOVE_MUSIC_FAST_ON,
+  MOVE_MUSIC_TEMPO_BPM,
+  MOVE_MUSIC_TUNE,
+} from '../sim/config.js';
 
-  [[0,'D5',2],[2,'F#5',1],[3,'A5',3],[7,'F#5',2],[10,'E5',2],[12,'F#5',3]],
-  [[0,'G5',2],[2,'F#5',1],[3,'E5',3],[7,'B4',2],[10,'D5',2],[12,'E5',3]],
-  [[0,'B4',1],[2,'D5',2],[4,'G5',2],[7,'F#5',2],[9,'E5',2],[12,'D5',2],[14,'B4',2]],
-  [[0,'E5',2],[3,'C#5',2],[6,'A4',2],[8,'C#5',2],[10,'E5',3],[14,'A4',1]],
+const eighths = (notes) => notes.map((note, i) => [i * 2, note, 2]);
+
+// ---------------------------------------------------------------------------
+// Tune A — bright and bouncy. C major, 148 BPM. I–V–vi–IV, AABA, 8 bars.
+// Hook: rising C–E–G, then a stepwise answer. Question ends on G; answer ends on C.
+// ---------------------------------------------------------------------------
+const A_LEAD = [
+  [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+  [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+  [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'A4',2],[2,'C5',2],[4,'E5',2],[6,'C5',2],[8,'E5',2],[10,'G5',2],[12,'A5',4]],
+  [[0,'F5',2],[2,'E5',2],[4,'D5',2],[6,'C5',2],[8,'A4',2],[10,'C5',2],[12,'D5',2],[14,'E5',2]],
+  [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+  [[0,'A4',2],[2,'C5',2],[4,'D5',2],[6,'C5',2],[8,'C5',2],[10,'B4',2],[12,'C5',4]],
+];
+const A_CHORDS = [
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
+  { bass: ['G2','D3'], arp: ['D4','G4'] },
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
+  { bass: ['G2','D3'], arp: ['D4','G4'] },
+  { bass: ['A2','E3'], arp: ['E4','A4'] },
+  { bass: ['F2','C3'], arp: ['F4','A4'] },
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
+  { bass: ['F2','C3'], arp: ['F4','A4'] },
 ];
 
-// D, G, Bm, A | D, Em, G, A
-const CHORDS = [
-  { bass: ['D2','A2','D3'], arp: ['D4','F#4','A4'] },
-  { bass: ['G2','D3','G3'], arp: ['D4','G4','B4'] },
-  { bass: ['B2','F#2','B2'], arp: ['D4','F#4','B4'] },
-  { bass: ['A2','E2','A2'], arp: ['C#4','E4','A4'] },
-  { bass: ['D2','A2','D3'], arp: ['D4','F#4','A4'] },
-  { bass: ['E2','B2','E3'], arp: ['E4','G4','B4'] },
-  { bass: ['G2','D3','G3'], arp: ['D4','G4','B4'] },
-  { bass: ['A2','E2','A2'], arp: ['C#4','E4','A4'] },
+// ---------------------------------------------------------------------------
+// Tune B — sweet and lyrical. F major, 136 BPM. I–vi–IV–V, ABAC, 8 bars.
+// Longer notes, a gentle arch, question ends on G, answer resolves to F.
+// ---------------------------------------------------------------------------
+const B_LEAD = [
+  [[0,'F4',4],[4,'A4',4],[8,'C5',4],[12,'A4',4]],
+  [[0,'A4',4],[4,'G4',4],[8,'F4',2],[10,'G4',2],[12,'G4',4]],
+  [[0,'Bb4',4],[4,'D5',4],[8,'F5',4],[12,'D5',4]],
+  [[0,'C5',4],[4,'Bb4',4],[8,'G4',4],[12,'E4',4]],
+  [[0,'F4',4],[4,'A4',4],[8,'C5',4],[12,'A4',4]],
+  [[0,'A4',4],[4,'G4',4],[8,'F4',2],[10,'G4',2],[12,'G4',4]],
+  [[0,'Bb4',4],[4,'D5',4],[8,'D5',4],[12,'C5',4]],
+  [[0,'G4',4],[4,'A4',4],[8,'G4',2],[10,'E4',2],[12,'F4',4]],
+];
+const B_CHORDS = [
+  { bass: ['F2','C3'], arp: ['A4','C5'] },
+  { bass: ['D3','A2'], arp: ['F4','A4'] },
+  { bass: ['Bb2','F3'], arp: ['D4','F4'] },
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
+  { bass: ['F2','C3'], arp: ['A4','C5'] },
+  { bass: ['D3','A2'], arp: ['F4','A4'] },
+  { bass: ['Bb2','F3'], arp: ['D4','F4'] },
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
 ];
 
-const BASS = CHORDS.map(({ bass: b }, i) => i < 4
-  ? [[0,b[0],2],[3,b[0],1],[6,b[1],2],[8,b[2],2],[11,b[1],2],[14,b[0],1]]
-  : [[0,b[0],2],[4,b[1],2],[6,b[0],1],[8,b[2],2],[10,b[1],2],[12,b[0],2],[15,b[1],1]]);
+// ---------------------------------------------------------------------------
+// Tune C — jaunty. G major, 140 BPM. I–IV–I–V, AABA, 8 bars.
+// Consistent light swing on the offbeat eighths; bass stays on straight eighths.
+// Hook repeats, question ends on D, answer resolves to G.
+// ---------------------------------------------------------------------------
+const C_LEAD = [
+  [[0,'G4',2],[2,'B4',2],[4,'D5',2],[6,'B4',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'E5',2],[2,'C5',2],[4,'E5',2],[6,'C5',2],[8,'G4',2],[10,'A4',2],[12,'B4',2],[14,'D5',2]],
+  [[0,'G4',2],[2,'B4',2],[4,'D5',2],[6,'B4',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'E5',2],[2,'C5',2],[4,'E5',2],[6,'C5',2],[8,'G4',2],[10,'A4',2],[12,'B4',2],[14,'D5',2]],
+  [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'E5',2],[10,'D5',2],[12,'B4',2],[14,'G4',2]],
+  [[0,'C5',2],[2,'B4',2],[4,'A4',2],[6,'G4',2],[8,'G4',2],[10,'B4',2],[12,'C5',2],[14,'D5',2]],
+  [[0,'G4',2],[2,'B4',2],[4,'D5',2],[6,'B4',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'D5',2],[2,'B4',2],[4,'A4',2],[6,'F#4',2],[8,'A4',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+];
+const C_CHORDS = [
+  { bass: ['G2','D3'], arp: ['B3','D4'] },
+  { bass: ['C3','G2'], arp: ['C4','E4'] },
+  { bass: ['G2','D3'], arp: ['B3','D4'] },
+  { bass: ['C3','G2'], arp: ['C4','E4'] },
+  { bass: ['G2','D3'], arp: ['B3','D4'] },
+  { bass: ['C3','G2'], arp: ['C4','E4'] },
+  { bass: ['G2','D3'], arp: ['B3','D4'] },
+  { bass: ['D3','A2'], arp: ['D4','F#4'] },
+];
 
-const ARPEGGIO = CHORDS.map(({ arp: a }, i) => i < 4
-  ? [[2,a[0],1],[6,a[1],1],[10,a[2],1],[14,a[1],1]]
-  : [[1,a[0],1],[5,a[1],1],[6,a[2],1],[9,a[0],1],[13,a[1],1],[14,a[2],1]]);
+function bassBar(pair, walk) {
+  const [root, fifth] = pair;
+  if (!walk) return eighths([root, fifth, root, fifth, root, fifth, root, fifth]);
+  return eighths([root, fifth, root, fifth, fifth, root, fifth, root]);
+}
 
-export const MOVE_TUNE = {
-  key: 'D major',
-  stepsPerBar: 16,
-  bars: 8,
-  voices: [
-    { name: 'lead', wave: 'pulse', duty: 0.25, gain: 0.115, bars: LEAD },
-    { name: 'bass', wave: 'triangle', duty: 0.5, gain: 0.19, bars: BASS },
-    { name: 'arpeggio', wave: 'pulse', duty: 0.125, gain: 0.045, bars: ARPEGGIO },
-  ],
+function arpBar(pair, style) {
+  const [a, b] = pair;
+  if (style === 'offbeat') {
+    return [[2, a, 1], [6, b, 1], [10, a, 1], [14, b, 1]];
+  }
+  return eighths([a, b, a, b, a, b, a, b]);
+}
+
+function makeTune({ id, title, key, tempo, form, chords, lead, swing = 0, bassWalk = false, arpStyle = 'eighths', leadDuty = 0.25 }) {
+  return {
+    id, title, key, tempo, form, swing,
+    stepsPerBar: 16,
+    bars: lead.length,
+    voices: [
+      { name: 'lead', wave: 'pulse', duty: leadDuty, gain: 0.16, legato: 0.96, vibrato: true, bars: lead },
+      { name: 'bass', wave: 'triangle', duty: 0.5, gain: 0.20, legato: 0.92, bars: chords.map((c, i) => bassBar(c.bass, bassWalk && i % 2 === 1)) },
+      { name: 'arpeggio', wave: 'pulse', duty: 0.125, gain: 0.038, legato: 0.7, bars: chords.map((c) => arpBar(c.arp, arpStyle)) },
+    ],
+  };
+}
+
+export const MOVE_TUNES = {
+  A: makeTune({
+    id: 'A', title: 'Bright and bouncy', key: 'C major', tempo: 148,
+    form: 'AABA', chords: A_CHORDS, lead: A_LEAD, leadDuty: 0.25, arpStyle: 'eighths',
+  }),
+  B: makeTune({
+    id: 'B', title: 'Sweet and lyrical', key: 'F major', tempo: 136,
+    form: 'ABAC', chords: B_CHORDS, lead: B_LEAD, leadDuty: 0.5, arpStyle: 'offbeat',
+  }),
+  C: makeTune({
+    id: 'C', title: 'Jaunty', key: 'G major', tempo: 140,
+    form: 'AABA', chords: C_CHORDS, lead: C_LEAD, swing: 0.62, leadDuty: 0.25, arpStyle: 'offbeat', bassWalk: true,
+  }),
 };
 
-export const MOVE_TUNE_STEPS = MOVE_TUNE.stepsPerBar * MOVE_TUNE.bars;
-const LOOKAHEAD_S = 0.12;
-const GATE_ATTACK_S = 0.008;
-const GATE_RELEASE_S = 0.015;
+export function resolveTuneId(requested) {
+  const id = String(requested || MOVE_MUSIC_TUNE || 'A').toUpperCase();
+  return MOVE_TUNES[id] ? id : 'A';
+}
+
+export function getMoveTune(requested) {
+  return MOVE_TUNES[resolveTuneId(requested)];
+}
+
+export function tuneTempo(tune) {
+  const base = MOVE_MUSIC_TEMPO_BPM > 0 ? MOVE_MUSIC_TEMPO_BPM : tune.tempo;
+  return base * (MOVE_MUSIC_FAST_ON ? MOVE_MUSIC_FAST_MULTIPLIER : 1);
+}
 
 export function noteFrequency(name) {
   const m = /^([A-G])(#|b)?(-?\d)$/.exec(name);
@@ -59,17 +153,43 @@ export function noteFrequency(name) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-export const MOVE_TUNE_SEQUENCE = Array.from({ length: MOVE_TUNE_STEPS }, () => []);
-for (const voice of MOVE_TUNE.voices) {
-  voice.bars.forEach((bar, b) => {
-    for (const [step, note, length] of bar) {
-      MOVE_TUNE_SEQUENCE[b * MOVE_TUNE.stepsPerBar + step].push({
-        voice: voice.name, wave: voice.wave, duty: voice.duty,
-        gain: voice.gain, note, frequency: noteFrequency(note),
-        length: length * 0.68, // Bouncy staccato with space between notes
+function swingOffset(step, swing) {
+  if (!swing) return 0;
+  // Delay only the offbeat eighth (steps 2, 6, 10, 14) by a consistent amount.
+  return (step % 4 === 2) ? (swing - 0.5) * 4 : 0;
+}
+
+export function buildSequence(tune) {
+  const steps = tune.stepsPerBar * tune.bars;
+  const sequence = Array.from({ length: steps }, () => []);
+  for (const voice of tune.voices) {
+    const events = [];
+    voice.bars.forEach((bar, b) => {
+      for (const [step, note, length] of bar) {
+        const at = b * tune.stepsPerBar + step + swingOffset(step, voice.name === 'bass' ? 0 : tune.swing);
+        events.push({ at, note, length, voice });
+      }
+    });
+    events.sort((a, b) => a.at - b.at);
+    events.forEach((ev, i) => {
+      const next = events[i + 1] ? events[i + 1].at : steps + (events[0] ? events[0].at : 0);
+      const gap = Math.max(0.25, next - ev.at);
+      const sounding = Math.min(ev.length, gap) * voice.legato;
+      const slot = Math.floor(ev.at + 1e-6) % steps;
+      sequence[slot].push({
+        voice: voice.name,
+        wave: voice.wave,
+        duty: voice.duty,
+        gain: voice.gain,
+        note: ev.note,
+        frequency: noteFrequency(ev.note),
+        length: sounding,
+        offset: ev.at - Math.floor(ev.at + 1e-6),
+        vibrato: !!voice.vibrato && ev.length >= 4,
       });
-    }
-  });
+    });
+  }
+  return sequence;
 }
 
 export function pulseHarmonics(duty, count = 32) {
@@ -82,40 +202,45 @@ export function pulseHarmonics(duty, count = 32) {
   return { real, imag };
 }
 
-/**
- * Lookahead sequencer. Timers only refill the queue; every note is timed by Web Audio.
- * Each start/stop segment has its own gate so a fading segment cannot affect the next one.
- */
+const LOOKAHEAD_S = 0.12;
+const GATE_ATTACK_S = 0.008;
+const GATE_RELEASE_S = 0.018;
+
 export function createMoveMusic(ctx, {
-  volume = 0.45, tempo = 144, enabled = true, destination = ctx.destination,
-  useTimer = true,
+  volume = 0.45, tempo = null, enabled = true, destination = ctx.destination,
+  useTimer = true, tune = MOVE_MUSIC_TUNE,
 } = {}) {
+  const selected = getMoveTune(tune);
+  const sequence = buildSequence(selected);
+  const totalSteps = selected.stepsPerBar * selected.bars;
+  const bpm = tempo || tuneTempo(selected);
+
   const output = ctx.createGain();
   output.gain.value = Math.max(0, Math.min(1, volume));
   const duckGain = ctx.createGain();
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.value = 3000;
+  filter.frequency.value = 4200;
   filter.Q.value = 0.5;
   filter.connect(duckGain);
   duckGain.connect(output);
   output.connect(destination);
 
   const waves = new Map();
-  for (const v of MOVE_TUNE.voices) {
+  for (const v of selected.voices) {
     if (v.wave === 'pulse' && !waves.has(v.duty)) {
       const h = pulseHarmonics(v.duty);
       waves.set(v.duty, ctx.createPeriodicWave(h.real, h.imag));
     }
   }
 
-  let stepSeconds = 60 / tempo / 4;
+  let stepSeconds = 60 / bpm / 4;
   let savedPosition = 0;
   let segment = null;
   let timer = null;
   let duckState = { start: 0, from: 1, level: 1, until: 0 };
 
-  const mod = (n) => ((n % MOVE_TUNE_STEPS) + MOVE_TUNE_STEPS) % MOVE_TUNE_STEPS;
+  const mod = (n) => ((n % totalSteps) + totalSteps) % totalSteps;
 
   function position() {
     if (!segment) return savedPosition;
@@ -124,18 +249,29 @@ export function createMoveMusic(ctx, {
 
   function playNote(seg, event, time, offsetSteps = 0) {
     const duration = (event.length - offsetSteps) * stepSeconds;
-    if (duration <= 0.004) return;
+    if (duration <= 0.006) return;
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     if (event.wave === 'pulse') osc.setPeriodicWave(waves.get(event.duty));
     else osc.type = event.wave;
     osc.frequency.setValueAtTime(event.frequency, time);
+    if (event.vibrato && duration > 0.22) {
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.setValueAtTime(5.2, time);
+      depth.gain.setValueAtTime(0, time);
+      depth.gain.linearRampToValueAtTime(event.frequency * 0.006, time + 0.12);
+      lfo.connect(depth);
+      depth.connect(osc.frequency);
+      lfo.start(time);
+      lfo.stop(time + duration + 0.02);
+    }
 
-    const attack = Math.min(0.005, duration / 4);
-    const release = Math.min(0.012, duration / 3);
+    const attack = Math.min(0.008, duration / 5);
+    const release = Math.min(0.028, duration / 3);
     env.gain.setValueAtTime(0, time);
     env.gain.linearRampToValueAtTime(event.gain, time + attack);
-    env.gain.linearRampToValueAtTime(event.gain * 0.55, time + duration - release);
+    env.gain.setValueAtTime(event.gain, time + Math.max(attack, duration - release));
     env.gain.linearRampToValueAtTime(0, time + duration);
     osc.connect(env);
     env.connect(seg.gate);
@@ -151,6 +287,10 @@ export function createMoveMusic(ctx, {
     osc.stop(voice.end);
   }
 
+  function eventsAt(step) {
+    return sequence[mod(step)] || [];
+  }
+
   function pump() {
     if (!segment) return;
     const seg = segment;
@@ -159,9 +299,9 @@ export function createMoveMusic(ctx, {
     let guard = 0;
     while (timeOf(seg.next) < now + LOOKAHEAD_S && guard++ < 512) {
       const step = seg.next++;
-      if (timeOf(step) < now - 0.1) continue; // Skip stale notes after a stalled tab
-      for (const event of MOVE_TUNE_SEQUENCE[mod(step)]) {
-        const t = timeOf(step);
+      if (timeOf(step) < now - 0.1) continue;
+      for (const event of eventsAt(step)) {
+        const t = timeOf(step) + (event.offset || 0) * stepSeconds;
         if (t >= now) playNote(seg, event, t);
         else playNote(seg, event, now, (now - t) / stepSeconds);
       }
@@ -180,11 +320,10 @@ export function createMoveMusic(ctx, {
     const fractional = p - whole > 1e-7;
     segment = { gate, start: now, position: p, next: fractional ? whole + 1 : whole, voices: new Set(), closed: false };
 
-    // Resume any notes that were sounding when the car stopped.
     if (fractional) {
-      for (let s = whole - MOVE_TUNE.stepsPerBar; s <= whole; s++) {
-        for (const event of MOVE_TUNE_SEQUENCE[mod(s)]) {
-          const elapsed = p - s;
+      for (let s = whole - selected.stepsPerBar; s <= whole; s++) {
+        for (const event of eventsAt(s)) {
+          const elapsed = p - (s + (event.offset || 0));
           if (elapsed >= 0 && elapsed < event.length) playNote(segment, event, now, elapsed);
         }
       }
@@ -214,7 +353,6 @@ export function createMoveMusic(ctx, {
     if (reset) savedPosition = 0;
   }
 
-  // Lower the music beneath important sound effects, then bring it back smoothly.
   function duckValue(now) {
     const d = duckState;
     if (now <= d.until) {
@@ -241,26 +379,20 @@ export function createMoveMusic(ctx, {
     g.linearRampToValueAtTime(1, now + Math.max(0.015, duration) + 0.18);
   }
 
-  function setTempo(bpm) {
-    if (!Number.isFinite(bpm) || bpm <= 0) return;
-    const next = 60 / bpm / 4;
-    if (next === stepSeconds) return;
-    const playing = !!segment;
-    stop();
-    stepSeconds = next;
-    if (playing) start();
-  }
-
   function getState() {
     const pos = mod(position());
     return {
       playing: !!segment,
       step: pos,
-      bar: Math.floor(pos / MOVE_TUNE.stepsPerBar) + 1,
+      bar: Math.floor(pos / selected.stepsPerBar) + 1,
       tempo: 60 / stepSeconds / 4,
+      tune: selected.id,
       voices: segment ? segment.voices.size : 0,
     };
   }
 
-  return { start, stop, pump, duck, setTempo, getState };
+  return { start, stop, pump, duck, getState, tune: selected };
 }
+
+// Compatibility aliases used by earlier tests.
+export const MOVE_TUNE = MOVE_TUNES.A;

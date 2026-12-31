@@ -2,12 +2,13 @@
 // Zero third-party libraries.
 
 import {
-  MOVE_MUSIC_FAST_MULTIPLIER,
-  MOVE_MUSIC_FAST_ON,
   MOVE_MUSIC_ON,
+  MOVE_MUSIC_STOP_HOLD_MS,
   MOVE_MUSIC_TEMPO_BPM,
+  MOVE_MUSIC_TUNE,
   MOVE_MUSIC_VOLUME,
 } from '../sim/config.js';
+import { resolveTuneId, getMoveTune, tuneTempo } from './move-music.js';
 import { createMoveMusic } from './move-music.js';
 
 // Gentle WRONG effect. The recording begins with about 50 ms of silence.
@@ -16,19 +17,29 @@ const WRONG_SOUND = { url: './sounds/wrong_gentler.mp3', offset: 0.05, gain: 0.8
 // Bright major-pentatonic arcade scale climbing across letters 1..10
 const CLAIM_NOTES_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
-export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUSIC_ON } = {}) {
+export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUSIC_ON, tune = MOVE_MUSIC_TUNE } = {}) {
   let ctx = null;
   let muted = !!initialMuted;
   let music = null;
   let moving = false;
+  let holdTimer = null;
+  const tuneId = resolveTuneId(tune);
+
+  function clearHold() {
+    if (holdTimer !== null) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+  }
 
   function syncMusic() {
     if (moving && !muted && musicEnabled && ctx && ctx.state === 'running') {
       if (!music) {
         music = createMoveMusic(ctx, {
           volume: MOVE_MUSIC_VOLUME,
-          tempo: MOVE_MUSIC_TEMPO_BPM * (MOVE_MUSIC_FAST_ON ? MOVE_MUSIC_FAST_MULTIPLIER : 1),
+          tempo: tuneTempo(getMoveTune(tuneId)),
           enabled: musicEnabled,
+          tune: tuneId,
         });
       }
       music.start();
@@ -38,12 +49,30 @@ export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUS
     }
   }
 
-  function updateMusic(isMoving) {
-    moving = !!isMoving;
-    syncMusic();
+  function updateMusic(isMoving, { immediate = false } = {}) {
+    if (isMoving) {
+      clearHold();
+      moving = true;
+      syncMusic();
+      return;
+    }
+    if (immediate || MOVE_MUSIC_STOP_HOLD_MS <= 0) {
+      clearHold();
+      moving = false;
+      syncMusic();
+      return;
+    }
+    // Brief stops keep the music running; only a stop longer than the hold gates it off.
+    if (!moving || holdTimer !== null) return;
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      moving = false;
+      syncMusic();
+    }, MOVE_MUSIC_STOP_HOLD_MS);
   }
 
   function resetMusic() {
+    clearHold();
     moving = false;
     if (music) music.stop({ reset: true });
   }
@@ -162,6 +191,7 @@ export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUS
 
   function setMuted(m) {
     muted = !!m;
+    if (muted) clearHold();
     syncMusic();
   }
 
