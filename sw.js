@@ -1,5 +1,5 @@
 // Service worker for StarBuggy Challenge Screens (offline-capable PWA).
-const CACHE = 'sb-challenge-v4';
+const CACHE = 'sb-challenge-v5';
 const FILES = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const FILES = [
   './engine/render/canvas2d.js',
   './engine/input/input.js',
   './engine/audio/synth.js',
+  './engine/audio/move-music.js',
 ];
 
 self.addEventListener('install', (e) => {

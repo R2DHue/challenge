@@ -52,6 +52,20 @@ Xbox settings in [`engine/sim/config.js`](./engine/sim/config.js):
 An active D-pad takes priority over the stick; releasing the D-pad returns control to the stick.
 See [the Challenge rulebook](./docs/rulebook.md) for the complete steering and boundary rules.
 
+## Movement Music
+
+An original, bouncy 8-bar tune in D major plays only while the StarBuggy moves.
+It is synthesized with Web Audio, stops with a short fade when the car stops, and resumes
+from the same position. The music ducks beneath WRONG and lap sound effects.
+Restarting or changing levels starts the tune from the beginning.
+
+Settings in [`engine/sim/config.js`](./engine/sim/config.js):
+- `MOVE_MUSIC_ON = true` — Enable or disable movement music.
+- `MOVE_MUSIC_VOLUME = 0.45` — Music volume, from 0 to 1.
+- `MOVE_MUSIC_TEMPO_BPM = 144` — Tempo in beats per minute.
+- `MOVE_MUSIC_FAST_ON = false` — Enable the faster version of the same tune.
+- `MOVE_MUSIC_FAST_MULTIPLIER = 1.5` — Faster-version tempo multiplier.
+
 ## Levels (19)
 
 | Level | Word | Path Shape | Hints |
@@ -91,7 +105,8 @@ See [the Challenge rulebook](./docs/rulebook.md) for the complete steering and b
 - `?speed=<factor>` — Temporary multiplier on top of `STARBUGGY_SPEED_PERCENT` (`0.25`–`3.0`, default `1.0`). For example, with the setting at 90, `?speed=0.5` gives 45% of standard speed.
 - `?speedpercent=<percent>` — Temporarily replace `STARBUGGY_SPEED_PERCENT`, using the same percentage scale (e.g. `?speedpercent=88.875`). Remove the URL parameter to return to the saved setting.
 - `?look=blue|black|night` — Board color look (default `blue`).
-- `?muted=1` — Start muted.
+- `?music=0` — Disable movement music only (`?music=1` enables it).
+- `?muted=1` — Start with all sound muted.
 
 ## Architecture & Tests
 
@@ -99,7 +114,9 @@ See [the Challenge rulebook](./docs/rulebook.md) for the complete steering and b
 - `engine/sim/` — Pure, deterministic 60 Hz simulation (`config.js`, `maze.js`, `state.js`, `step.js`).
 - `engine/render/` — Resolution-independent Canvas 2D renderer (`canvas2d.js`, `letters.js`).
 - `engine/input/input.js` — Main-game 4-way joystick, swipes, keyboard, and Gamepad.
-- `engine/audio/synth.js` — Web Audio synthesizer + preloaded `sounds/wrong_gentler.mp3` buffer.
+- `engine/audio/synth.js` — Web Audio synthesizer + preloaded `sounds/wrong_gentler.mp3` buffer + movement-music control.
+- `engine/audio/move-music.js` — Original movement-tune note data and Web Audio lookahead sequencer.
 - `tests/sim.test.mjs` — Simulation and all-level tests. Run with `node tests/sim.test.mjs`.
 - `tests/controls.test.mjs` — Steering through synthesized touch joystick events and a mock Xbox gamepad, at 60 Hz and 120 Hz. Run with `node tests/controls.test.mjs`.
 - `tests/preturn.test.mjs` — Early held turns with noisy analog stick, D-pad, and touch; consecutive turns, reverse, and outer walls. Run with `node tests/preturn.test.mjs`.
+- `tests/music.test.mjs` — Movement-music sequence, pause, resume, and looping. Run with `node tests/music.test.mjs`.

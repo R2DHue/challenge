@@ -30,3 +30,13 @@ The common board dimensions and painting behavior are referenced from the main S
 ## Painting and wrong loops
 
 Paint around each lettered building in order, in one continuous motion. Reversing, leaving a loop, or stopping breaks the paint. A wrong letter's completed loop turns black with a thin white outline, plays `sounds/wrong_gentler.mp3`, and unwinds rapidly in reverse over 0.30 seconds. Playback skips the recording's first 0.05 seconds of silence so the sound starts with the unwind. Wrong loops count against PERFECT. The original `sounds/wrong.mp3` remains unused.
+
+## Movement music
+
+An original D-major tune loops every 8 bars, with a variation in bars 5–8.
+It plays only when the StarBuggy moves during an active Challenge Screen.
+Stopping against a wall, pausing the game, hiding the page, or ending the level fades the music out in 15 ms.
+When movement resumes during the same run, the tune continues from its saved position.
+A restart or level change resets it to the beginning.
+The music is quieter than the sound effects and ducks further during WRONG, broken-lap, and letter-claimed sounds.
+`MOVE_MUSIC_ON`, `?music=0`, the mute button, and `?muted=1` are respected.

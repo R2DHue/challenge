@@ -1,15 +1,56 @@
 // Web Audio synthesizer + preloaded sound effect buffer for StarBuggy Challenge Screens.
 // Zero third-party libraries.
 
+import {
+  MOVE_MUSIC_FAST_MULTIPLIER,
+  MOVE_MUSIC_FAST_ON,
+  MOVE_MUSIC_ON,
+  MOVE_MUSIC_TEMPO_BPM,
+  MOVE_MUSIC_VOLUME,
+} from '../sim/config.js';
+import { createMoveMusic } from './move-music.js';
+
 // Gentle WRONG effect. The recording begins with about 50 ms of silence.
 const WRONG_SOUND = { url: './sounds/wrong_gentler.mp3', offset: 0.05, gain: 0.85 };
 
 // Bright major-pentatonic arcade scale climbing across letters 1..10
 const CLAIM_NOTES_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
-export function createAudioSynth(initialMuted = false) {
+export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUSIC_ON } = {}) {
   let ctx = null;
   let muted = !!initialMuted;
+  let music = null;
+  let moving = false;
+
+  function syncMusic() {
+    if (moving && !muted && musicEnabled && ctx && ctx.state === 'running') {
+      if (!music) {
+        music = createMoveMusic(ctx, {
+          volume: MOVE_MUSIC_VOLUME,
+          tempo: MOVE_MUSIC_TEMPO_BPM * (MOVE_MUSIC_FAST_ON ? MOVE_MUSIC_FAST_MULTIPLIER : 1),
+          enabled: musicEnabled,
+        });
+      }
+      music.start();
+      music.pump();
+    } else if (music) {
+      music.stop();
+    }
+  }
+
+  function updateMusic(isMoving) {
+    moving = !!isMoving;
+    syncMusic();
+  }
+
+  function resetMusic() {
+    moving = false;
+    if (music) music.stop({ reset: true });
+  }
+
+  function getMusicState() {
+    return music ? music.getState() : { playing: false, step: 0, bar: 1, tempo: null, voices: 0 };
+  }
 
   // Preload the WRONG sound as raw bytes right away; decode into AudioBuffer once unlocked
   let wrongRawPromise = fetch(WRONG_SOUND.url)
@@ -38,7 +79,10 @@ export function createAudioSynth(initialMuted = false) {
   function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    if (!ctx) ctx = new AC();
+    if (!ctx) {
+      ctx = new AC();
+      ctx.addEventListener('statechange', syncMusic);
+    }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
@@ -65,6 +109,7 @@ export function createAudioSynth(initialMuted = false) {
   }
 
   function playLetterClaimed(count) {
+    if (!muted && music) music.duck(0.22, 0.45);
     const idx = Math.max(0, Math.min(CLAIM_NOTES_HZ.length - 1, (count || 1) - 1));
     const root = CLAIM_NOTES_HZ[idx];
     tone({ freq: root, type: 'triangle', gain: 0.16, duration: 0.18 });
@@ -72,11 +117,13 @@ export function createAudioSynth(initialMuted = false) {
   }
 
   function playLapBroken() {
+    if (!muted && music) music.duck(0.22, 0.4);
     tone({ freq: 280, endFreq: 135, type: 'sine', gain: 0.09, duration: 0.18 });
   }
 
   function playWrong() {
     if (muted || !ctx || ctx.state !== 'running') return;
+    if (music) music.duck(wrongBuffer ? wrongBuffer.duration - WRONG_SOUND.offset : 0.3, 0.12);
     if (wrongBuffer) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
@@ -94,6 +141,7 @@ export function createAudioSynth(initialMuted = false) {
   }
 
   function playComplete(perfect) {
+    updateMusic(false);
     const notes = perfect
       ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
       : [523.25, 659.25, 783.99, 1046.5];
@@ -108,11 +156,13 @@ export function createAudioSynth(initialMuted = false) {
   }
 
   function playTimeout() {
+    updateMusic(false);
     tone({ freq: 330, endFreq: 165, type: 'sawtooth', gain: 0.10, duration: 0.35 });
   }
 
   function setMuted(m) {
     muted = !!m;
+    syncMusic();
   }
 
   function isMuted() {
@@ -134,5 +184,8 @@ export function createAudioSynth(initialMuted = false) {
     setMuted,
     isMuted,
     hasWrongBuffer,
+    updateMusic,
+    resetMusic,
+    getMusicState,
   };
 }

@@ -32,6 +32,13 @@ export const INSTANT_REVERSE = true;         // 180-degree reverse happens immed
 export const GAMEPAD_STICK_DEADZONE = 0.28;      // Ignore stick movement within this radial distance from center (0 to 1)
 export const GAMEPAD_STICK_HYSTERESIS = 1.35;    // Other axis must be this many times stronger to change the held direction
 
+// Movement music — plays only while the StarBuggy is moving
+export const MOVE_MUSIC_ON = true;             // true = music on; false = music off; URL: ?music=0 or ?music=1
+export const MOVE_MUSIC_VOLUME = 0.45;         // Music volume from 0 (silent) to 1 (full music level)
+export const MOVE_MUSIC_TEMPO_BPM = 144;       // Beats per minute; 8-bar loop lasts 13.33 seconds at 144
+export const MOVE_MUSIC_FAST_ON = false;       // Optional faster version of the same tune
+export const MOVE_MUSIC_FAST_MULTIPLIER = 1.5; // Tempo multiplier when MOVE_MUSIC_FAST_ON is true
+
 // Painting & lap rules
 export const REQUIRE_ORDER = true;           // true = letters must be painted in order (default); ?order=0 = any order
 export const TRACK_FADE_S = 1.6;             // Seconds for broken-lap paint to evaporate (alpha 1 -> 0)
