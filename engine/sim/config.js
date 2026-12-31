@@ -8,7 +8,7 @@
 // Enter a number greater than 0, without quotes or a percent sign.
 // Challenge Screens always drive at this constant speed (no inertia).
 // ============================================================================
-export const STARBUGGY_SPEED_PERCENT = 90;
+export const STARBUGGY_SPEED_PERCENT = 80;
 
 // Tunable gameplay constants for StarBuggy Challenge Screens.
 // Every value here can be tweaked directly or overridden via URL parameters.
