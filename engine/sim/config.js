@@ -28,6 +28,10 @@ export const LATE_TURN_MS = 150;            // Late press forgiveness: snap back
 export const TURN_WINDOW_RAW = 1.5;          // Minimal snap window when ?turnbuffer=0 (game units)
 export const INSTANT_REVERSE = true;         // 180-degree reverse happens immediately with no skid lag
 
+// Xbox / gamepad left analog stick
+export const GAMEPAD_STICK_DEADZONE = 0.28;      // Ignore stick movement within this radial distance from center (0 to 1)
+export const GAMEPAD_STICK_HYSTERESIS = 1.35;    // Other axis must be this many times stronger to change the held direction
+
 // Painting & lap rules
 export const REQUIRE_ORDER = true;           // true = letters must be painted in order (default); ?order=0 = any order
 export const TRACK_FADE_S = 1.6;             // Seconds for broken-lap paint to evaporate (alpha 1 -> 0)

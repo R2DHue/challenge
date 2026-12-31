@@ -9,7 +9,7 @@ Live: **https://r2dhue.github.io/challenge/**
 - **Paint in order:** Drive all four sides around each lettered building in one continuous motion, following the word from first letter to last.
 - **Clean board:** Plain solid yellow blocks with outlined vector letters. Paint tracks appear only around lettered buildings.
 - **Broken laps:** Hesitate, reverse, or leave the loop and the paint evaporates (alpha fade).
-- **Out-of-order loops:** Painting around the wrong letter still lays paint, but closing the loop turns the track **black with a thin white outline**, plays the **WRONG** buzzer (`sounds/wrong.mp3`), and rapidly unwinds the track in the reverse direction it was painted. The letter stays unfilled and the run loses **PERFECT**.
+- **Out-of-order loops:** Painting around the wrong letter still lays paint, but closing the loop turns the track **black with a thin white outline**, plays the **WRONG** buzzer (`sounds/wrong_gentler.mp3`), and rapidly unwinds the track in the reverse direction it was painted. The letter stays unfilled and the run loses **PERFECT**.
 - **Early-level hints:** On early levels (Levels 1–6, `hints: true`), a wrong loop flashes the expected next yellow block white several times. High levels (Levels 7–19, `hints: false`) give no hints.
 - **Controls:** Main-game 4-way on-screen joystick (6.5% center dead zone, 1.15× axis hysteresis, 26px outer touch ring, no left-side buttons, no double-tap brake), playfield swipes, Arrow keys / WASD, and Xbox / standard Gamepad.
 - **Records:** Best time, best PERFECT time, and recent run history are saved per level in `localStorage`. Countdown timer is off by default while real completion times are logged.
@@ -20,8 +20,9 @@ Edit **`STARBUGGY_SPEED_PERCENT` on line 11 of [`engine/sim/config.js`](./engine
 This single setting controls the constant driving speed on every Challenge Screen.
 
 - `100` = original standard speed: 66.67 game units per second on the 8×8 board.
-- `90` = 10% slower: 60 game units per second (current setting).
+- `90` = 10% slower: 60 game units per second.
 - `88.875` = 11.125% slower. Decimal values work.
+- `70` = 30% slower: 46.67 game units per second (current setting).
 - `110` = 10% faster.
 
 Enter only a number greater than 0, without quotes or a percent sign, then commit the change.
@@ -30,11 +31,26 @@ time-based bonus points and any future countdown. The countdown is still off by 
 
 ## Steering
 
-Hold a direction and the StarBuggy turns at the next intersection where that turn is possible.
-If you press a new direction up to **150 ms** after passing an intersection, the car snaps back
-and takes that turn, and an active painting lap is preserved. The late-turn distance is capped
-at 45% of one block. Controls are read on every 60 Hz simulation step; brief touch or keyboard
-presses between steps are remembered, and controllers are also sampled on every display refresh.
+Touch, keyboard, Xbox analog stick, and Xbox D-pad all use the same queued-turn rules.
+Hold the next direction before reaching an intersection: the StarBuggy keeps driving at
+constant speed and turns at the first intersection where that turn is possible.
+A held turn never expires. Unlike the main game, holding a perpendicular direction on a
+Challenge Screen does not stop the car against a wall.
+
+If the StarBuggy has just turned, queuing the next direction immediately afterward waits
+for the following intersection instead of pulling the car back to the corner just used.
+If the car drove straight past an intersection, pressing a new direction up to **150 ms**
+later still snaps back and takes that turn, preserving an active painting lap.
+The late-turn distance is capped at 45% of one block.
+Controls are read on every 60 Hz simulation step; brief presses between steps are remembered,
+and fresh controller snapshots are also read on every display refresh.
+
+Xbox settings in [`engine/sim/config.js`](./engine/sim/config.js):
+- `GAMEPAD_STICK_DEADZONE = 0.28` ignores drift near the center of the left stick.
+- `GAMEPAD_STICK_HYSTERESIS = 1.35` keeps the current direction until the other axis is clearly stronger.
+
+An active D-pad takes priority over the stick; releasing the D-pad returns control to the stick.
+See [the Challenge rulebook](./docs/rulebook.md) for the complete steering and boundary rules.
 
 ## Levels (19)
 
@@ -68,7 +84,7 @@ presses between steps are remembered, and controllers are also sampled on every 
 - `?screen=<id>` — Jump to a level by word id (e.g. `?screen=asteroid`).
 - `?order=1` / `?order=0` — Enforce in-order painting (default `1`).
 - `?hints=1` / `?hints=0` — Override per-level hint setting.
-- `?turnbuffer=<ms>` — Turn memory duration in milliseconds. By default, a released turn is remembered for at least `260` ms and until the next intersection. A custom value sets a fixed duration; `0` = off.
+- `?turnbuffer=<ms>` — Turn memory duration in milliseconds after releasing a control. By default, a released turn is remembered for at least `260` ms and until the next intersection. A custom value sets a fixed duration; `0` disables memory after release. Held turns always persist while held.
 - `?paint=pink|yellow|green|cyan|orange|#RRGGBB` — Override paint color.
 - `?timer=1` — Enable countdown timer (default off).
 - `?timelimit=<sec>` — Countdown duration in seconds when `?timer=1`.
@@ -83,6 +99,7 @@ presses between steps are remembered, and controllers are also sampled on every 
 - `engine/sim/` — Pure, deterministic 60 Hz simulation (`config.js`, `maze.js`, `state.js`, `step.js`).
 - `engine/render/` — Resolution-independent Canvas 2D renderer (`canvas2d.js`, `letters.js`).
 - `engine/input/input.js` — Main-game 4-way joystick, swipes, keyboard, and Gamepad.
-- `engine/audio/synth.js` — Web Audio synthesizer + preloaded `sounds/wrong.mp3` buffer.
+- `engine/audio/synth.js` — Web Audio synthesizer + preloaded `sounds/wrong_gentler.mp3` buffer.
 - `tests/sim.test.mjs` — Simulation and all-level tests. Run with `node tests/sim.test.mjs`.
 - `tests/controls.test.mjs` — Steering through synthesized touch joystick events and a mock Xbox gamepad, at 60 Hz and 120 Hz. Run with `node tests/controls.test.mjs`.
+- `tests/preturn.test.mjs` — Early held turns with noisy analog stick, D-pad, and touch; consecutive turns, reverse, and outer walls. Run with `node tests/preturn.test.mjs`.

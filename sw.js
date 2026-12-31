@@ -1,5 +1,5 @@
 // Service worker for StarBuggy Challenge Screens (offline-capable PWA).
-const CACHE = 'sb-challenge-v3';
+const CACHE = 'sb-challenge-v4';
 const FILES = [
   './',
   './index.html',
@@ -9,7 +9,7 @@ const FILES = [
   './icon-512.png',
   './data/screens.json',
   './assets/car_shapes.json',
-  './sounds/wrong.mp3',
+  './sounds/wrong_gentler.mp3',
   './engine/main.js',
   './engine/sim/config.js',
   './engine/sim/maze.js',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FIXED_DT, HINT_FLASH_S, TRACK_FADE_S, WRONG_UNWIND_S } from '../engine/sim/config.js';
+import { TURN_WINDOW_BUFFERED, LATE_TURN_MS, FIXED_DT, HINT_FLASH_S, TRACK_FADE_S, WRONG_UNWIND_S } from '../engine/sim/config.js';
 import { roadCenter } from '../engine/sim/maze.js';
 import { createChallengeState } from '../engine/sim/state.js';
 import { stepChallenge } from '../engine/sim/step.js';
@@ -58,36 +58,71 @@ function botCompleteLevel(screen) {
     ];
   }
 
-  // Move step-by-step on integer intersections along Manhattan path without 180-degree reversing
+  // Plan a shortest route without reversing. A new turn is queued for an upcoming
+  // intersection after the car has already turned, just like a player's early input.
   function gotoIntersection(tx, ty) {
-    let [cx, cy] = gridPos();
-    let guard = 0;
-    while ((cx !== tx || cy !== ty) && guard++ < 60) {
-      const dir = st.car.dir;
-      const opp = { up: 'down', down: 'up', left: 'right', right: 'left' }[dir];
-      const candidates = [];
-      if (tx > cx) candidates.push({ d: 'right', nx: cx + 1, ny: cy });
-      if (tx < cx) candidates.push({ d: 'left',  nx: cx - 1, ny: cy });
-      if (ty > cy) candidates.push({ d: 'down',  nx: cx, ny: cy + 1 });
-      if (ty < cy) candidates.push({ d: 'up',    nx: cx, ny: cy - 1 });
+    const [cx, cy] = gridPos();
+    if (cx === tx && cy === ty) return;
+    const vec = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    const opp = { up: 'down', down: 'up', left: 'right', right: 'left' };
+    const car = st.car;
+    const [vx, vy] = vec[car.dir];
+    const gx = (car.x - st.maze.borderPad) / st.maze.blockPitch;
+    const gy = (car.y - st.maze.borderPad) / st.maze.blockPitch;
+    const along = vx !== 0 ? gx : gy;
+    const sign = vx + vy;
+    const nearest = Math.round(along);
+    const onNode = Math.abs(along - nearest) < 0.001;
+    const aheadK = onNode ? nearest : (sign > 0 ? Math.ceil(along) : Math.floor(along));
+    const behindK = sign > 0 ? Math.floor(along) : Math.ceil(along);
+    const at = (k) => vx !== 0 ? [k, Math.round(gy)] : [Math.round(gx), k];
 
-      // Prefer a non-opposite candidate that moves closer
-      let pick = candidates.find(c => c.d !== opp);
-      if (!pick) {
-        // Must take a 90-degree detour (never reverse!)
-        const side = [
-          { d: 'right', nx: cx + 1, ny: cy },
-          { d: 'left',  nx: cx - 1, ny: cy },
-          { d: 'down',  nx: cx, ny: cy + 1 },
-          { d: 'up',    nx: cx, ny: cy - 1 },
-        ].filter(c => c.nx >= 0 && c.nx <= N && c.ny >= 0 && c.ny <= N && c.d !== opp && c.d !== dir);
-        pick = side[0];
-      }
-      assert.ok(pick, `Bot stuck at (${cx},${cy}) heading ${dir} targeting (${tx},${ty})`);
-      drivePath(st, [[pick.nx, pick.ny]]);
-      [cx, cy] = gridPos();
+    const queue = [];
+    const seen = new Set();
+    function push(x, y, dir, route) {
+      if (x < 0 || y < 0 || x > N || y > N) return;
+      const key = x + ',' + y + ',' + dir;
+      if (seen.has(key)) return;
+      seen.add(key);
+      queue.push({ x, y, dir, route });
     }
-    assert.ok(cx === tx && cy === ty, `Bot did not reach (${tx},${ty})`);
+    const lateWindow = Math.min(st.maze.blockPitch * 0.45,
+      Math.max(TURN_WINDOW_BUFFERED, st.cruiseSpeed * LATE_TURN_MS / 1000));
+    if (onNode) {
+      const turnedHere = car.lastTurn && car.lastTurn.dir === car.dir &&
+        Math.hypot(car.x - car.lastTurn.x, car.y - car.lastTurn.y) < 0.01;
+      const [x, y] = at(aheadK);
+      if (turnedHere) push(x + vx, y + vy, car.dir, [[x + vx, y + vy]]);
+      else push(x, y, car.dir, []);
+    } else {
+      const [x, y] = at(aheadK);
+      const [bx, by] = at(behindK);
+      const turnedBehind = car.lastTurn && car.lastTurn.dir === car.dir &&
+        Math.hypot(roadCenter(bx) - car.lastTurn.x, roadCenter(by) - car.lastTurn.y) < 0.01;
+      if (!turnedBehind && Math.abs(along - behindK) * st.maze.blockPitch < lateWindow - 1) {
+        for (const d of Object.keys(vec)) {
+          const [dx, dy] = vec[d];
+          if (dx * vx + dy * vy !== 0) continue;
+          push(bx + dx, by + dy, d, [[bx + dx, by + dy]]);
+        }
+      }
+      push(x, y, car.dir, [[x, y]]);
+    }
+
+    while (queue.length) {
+      const node = queue.shift();
+      if (node.x === tx && node.y === ty) {
+        drivePath(st, node.route);
+        return;
+      }
+      for (const d of Object.keys(vec)) {
+        if (d === opp[node.dir]) continue;
+        const [dx, dy] = vec[d];
+        const x = node.x + dx, y = node.y + dy;
+        push(x, y, d, [...node.route, [x, y]]);
+      }
+    }
+    assert.fail('Bot found no route to (' + tx + ',' + ty + ')');
   }
 
   for (let k = 0; k < st.letters.length; k++) {

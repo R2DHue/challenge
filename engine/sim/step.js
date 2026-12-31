@@ -498,6 +498,8 @@ function processAtomicSegment(state, x0, y0, x1, y1, dir) {
 
 function handleCornerTurn(state, oldDir, newDir, tx, ty) {
   state.pendingStraightCross = null;
+  // The next turn queued after this corner belongs to an upcoming intersection.
+  state.car.lastTurn = { x: tx, y: ty, dir: newDir };
   const v0 = DIR_VEC[oldDir];
   const v1 = DIR_VEC[newDir];
   const cross = v0.x * v1.y - v0.y * v1.x; // +1 CW, -1 CCW
@@ -711,6 +713,7 @@ export function stepChallenge(state, input, dt) {
       car.wantTimer = 0;
       if (INSTANT_REVERSE) {
         state.pendingStraightCross = null;
+        car.lastTurn = null;
         car.dir = held;
         car.speed = state.cruiseSpeed;
         breakActiveLap(state, 'reversed');
@@ -718,10 +721,16 @@ export function stepChallenge(state, input, dt) {
         state.events.push({ type: 'reverse', dir: held });
       }
     } else {
-      // Perpendicular turn request: refresh on every tick while held
+      // Perpendicular turn request: shared by touch, keyboard, and gamepad.
+      // Refresh every tick, so a held turn never expires before it can be taken.
+      let toNext = distanceToNextIntersection(car);
+      if (toNext <= 1e-4 && car.lastTurn && car.lastTurn.dir === car.dir &&
+          Math.hypot(car.x - car.lastTurn.x, car.y - car.lastTurn.y) < 0.01) {
+        toNext = BLOCK_PITCH;
+      }
       car.wantDir = held;
       car.wantTimer = bufferSec > 0 ? bufferSec : dt;
-      car.wantTargetDist = car.distTraveled + distanceToNextIntersection(car);
+      car.wantTargetDist = car.distTraveled + toNext;
     }
   }
 
@@ -785,6 +794,11 @@ export function stepChallenge(state, input, dt) {
         if (!eligible) continue;
         const tx = horiz ? center : car.x;
         const ty = horiz ? car.y : center;
+        // Late forgiveness applies when the car drove straight past a corner.
+        // If it already turned there, queue the new direction for the next intersection.
+        const alreadyTurned = delta <= 1e-4 && car.lastTurn && car.lastTurn.dir === car.dir &&
+          Math.hypot(tx - car.lastTurn.x, ty - car.lastTurn.y) < 0.01;
+        if (alreadyTurned) continue;
         if (canMoveDir(car.wantDir, tx, ty, maze)) {
           turnCenter = center;
           break;

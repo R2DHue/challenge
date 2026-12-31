@@ -1,6 +1,9 @@
 // Web Audio synthesizer + preloaded sound effect buffer for StarBuggy Challenge Screens.
 // Zero third-party libraries.
 
+// Gentle WRONG effect. The recording begins with about 50 ms of silence.
+const WRONG_SOUND = { url: './sounds/wrong_gentler.mp3', offset: 0.05, gain: 0.85 };
+
 // Bright major-pentatonic arcade scale climbing across letters 1..10
 const CLAIM_NOTES_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
@@ -8,8 +11,8 @@ export function createAudioSynth(initialMuted = false) {
   let ctx = null;
   let muted = !!initialMuted;
 
-  // Preload sounds/wrong.mp3 as raw bytes right away; decode into AudioBuffer once unlocked
-  let wrongRawPromise = fetch('./sounds/wrong.mp3')
+  // Preload the WRONG sound as raw bytes right away; decode into AudioBuffer once unlocked
+  let wrongRawPromise = fetch(WRONG_SOUND.url)
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
   let wrongBuffer = null;
@@ -77,11 +80,11 @@ export function createAudioSynth(initialMuted = false) {
     if (wrongBuffer) {
       const src = ctx.createBufferSource();
       const g = ctx.createGain();
-      g.gain.value = 0.85;
+      g.gain.value = WRONG_SOUND.gain;
       src.buffer = wrongBuffer;
       src.connect(g);
       g.connect(ctx.destination);
-      src.start(0);
+      src.start(0, Math.min(WRONG_SOUND.offset, wrongBuffer.duration));
       return;
     }
     // Trigger decode if not ready yet, and play a brief fallback buzzer tone

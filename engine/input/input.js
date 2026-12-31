@@ -4,7 +4,8 @@
 // - Keyboard (Arrow keys / WASD)
 // - Xbox / standard Gamepad API
 
-const STICK_DEADZONE = 0.35;
+import { GAMEPAD_STICK_DEADZONE, GAMEPAD_STICK_HYSTERESIS } from '../sim/config.js';
+
 const SWIPE_THRESHOLD_PX = 18;
 
 const KEY_TO_DIR = {
@@ -14,14 +15,14 @@ const KEY_TO_DIR = {
   ArrowRight: 'right', KeyD: 'right', d: 'right', D: 'right',
 };
 
-// Strict 4-way dominant-axis direction with 1.15x hysteresis (identical to main StarBuggy)
-function dir4(x, y, old) {
+// Strict 4-way dominant-axis direction with hysteresis (touch: 1.15x, as in main StarBuggy)
+function dir4(x, y, old, hysteresis = 1.15) {
   const horiz = old === 'left' || old === 'right';
   let ax;
   if (old) {
     ax = horiz
-      ? (Math.abs(y) > Math.abs(x) * 1.15 ? 'y' : 'x')
-      : (Math.abs(x) > Math.abs(y) * 1.15 ? 'x' : 'y');
+      ? (Math.abs(y) > Math.abs(x) * hysteresis ? 'y' : 'x')
+      : (Math.abs(x) > Math.abs(y) * hysteresis ? 'x' : 'y');
   } else {
     ax = Math.abs(x) >= Math.abs(y) ? 'x' : 'y';
   }
@@ -37,8 +38,7 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
   // Remember a direction even if it is pressed and released between two simulation steps.
   let pendingDir = null;
   let prevGamepadDir = null;
-  let dpadOrder = [];
-  let dpadGamepad = null;
+  const gamepadStates = new Map();
 
   let pendingPause = false;
   let prevGpPause = false;
@@ -244,39 +244,52 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
   }
 
   function pollGamepad() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    // Safari returns snapshots: fetch a fresh list on every display frame and simulation step.
+    const pads = (navigator.getGamepads ? navigator.getGamepads() : []) || [];
     let dir = null;
     let gpPause = false;
     let gpAction = false;
+    const seen = new Set();
 
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
       if (!gp || !gp.connected) continue;
-      const b = gp.buttons || [];
-      if (dpadGamepad !== i) {
-        dpadOrder = [];
-        dpadGamepad = i;
+      seen.add(i);
+      let gs = gamepadStates.get(i);
+      if (!gs || gs.id !== gp.id) {
+        gs = { id: gp.id, dpadOrder: [], stickDir: null };
+        gamepadStates.set(i, gs);
       }
+      const b = gp.buttons || [];
       // If D-pad directions overlap while rolling from one to another, the newest press wins.
       const dpad = [['up', 12], ['down', 13], ['left', 14], ['right', 15]];
       const pressed = dpad.filter(([, index]) => b[index]?.pressed).map(([d]) => d);
-      dpadOrder = dpadOrder.filter((d) => pressed.includes(d));
+      gs.dpadOrder = gs.dpadOrder.filter((d) => pressed.includes(d));
       for (const d of pressed) {
-        if (!dpadOrder.includes(d)) dpadOrder.push(d);
+        if (!gs.dpadOrder.includes(d)) gs.dpadOrder.push(d);
       }
-      if (dpadOrder.length) {
-        dir = dpadOrder[dpadOrder.length - 1];
-      } else if (gp.axes && gp.axes.length >= 2) {
-        const ax = gp.axes[0], ay = gp.axes[1];
-        if (Math.hypot(ax, ay) > STICK_DEADZONE) {
-          dir = Math.abs(ax) >= Math.abs(ay)
-            ? (ax > 0 ? 'right' : 'left')
-            : (ay > 0 ? 'down' : 'up');
-        }
+
+      if (gp.axes && gp.axes.length >= 2) {
+        const ax = Number.isFinite(gp.axes[0]) ? gp.axes[0] : 0;
+        const ay = Number.isFinite(gp.axes[1]) ? gp.axes[1] : 0;
+        gs.stickDir = Math.hypot(ax, ay) > GAMEPAD_STICK_DEADZONE
+          ? dir4(ax, ay, gs.stickDir, GAMEPAD_STICK_HYSTERESIS)
+          : null;
+      } else {
+        gs.stickDir = null;
       }
+
+      // An active D-pad takes priority; otherwise use the stick. Neutral never overrides an active control.
+      const padDirection = gs.dpadOrder.length
+        ? gs.dpadOrder[gs.dpadOrder.length - 1]
+        : gs.stickDir;
+      // An idle connected controller must not hide another controller that is being used.
+      if (!dir && padDirection) dir = padDirection;
       if (b[0]?.pressed) gpAction = true; // A button
       if (b[9]?.pressed) gpPause = true;  // Start button
-      break;
+    }
+    for (const i of gamepadStates.keys()) {
+      if (!seen.has(i)) gamepadStates.delete(i);
     }
 
     if (gpPause && !prevGpPause) pendingPause = true;
