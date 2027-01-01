@@ -76,7 +76,7 @@ function parseParams(data) {
   const musicParam = sp.get('music');
   const musicEnabled = musicParam === '0' ? false : musicParam === '1' ? true : MOVE_MUSIC_ON;
   const tuneParam = (sp.get('tune') || '').toUpperCase();
-  const musicTune = tuneParam === 'A' || tuneParam === 'B' || tuneParam === 'C' ? tuneParam : undefined;
+  const musicTune = ['A', 'A1', 'A2', 'B', 'C'].includes(tuneParam) ? tuneParam : undefined;
 
   return {
     levelIndex,

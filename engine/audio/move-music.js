@@ -1,5 +1,6 @@
 // Original movement music for StarBuggy Challenge Screens.
-// Three candidate tunes, selected by MOVE_MUSIC_TUNE in engine/sim/config.js or ?tune=A|B|C.
+// Tunes selected by MOVE_MUSIC_TUNE in engine/sim/config.js or ?tune=A|A1|B|C.
+// A is the revised short loop; A1 is the earlier 8-bar A.
 // Each note is [sixteenth-step within the bar, note name, length in sixteenth-steps].
 // Accompaniment is continuous eighth notes. Lead notes are nearly legato.
 
@@ -13,10 +14,10 @@ import {
 const eighths = (notes) => notes.map((note, i) => [i * 2, note, 2]);
 
 // ---------------------------------------------------------------------------
-// Tune A — bright and bouncy. C major, 148 BPM. I–V–vi–IV, AABA, 8 bars.
+// Tune A1 — the earlier 8-bar tune A, kept selectable. C major, 148 BPM. I–V–vi–IV, AABA.
 // Hook: rising C–E–G, then a stepwise answer. Question ends on G; answer ends on C.
 // ---------------------------------------------------------------------------
-const A_LEAD = [
+const A1_LEAD = [
   [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
   [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
   [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
@@ -26,7 +27,7 @@ const A_LEAD = [
   [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
   [[0,'A4',2],[2,'C5',2],[4,'D5',2],[6,'C5',2],[8,'C5',2],[10,'B4',2],[12,'C5',4]],
 ];
-const A_CHORDS = [
+const A1_CHORDS = [
   { bass: ['C3','G2'], arp: ['E4','G4'] },
   { bass: ['G2','D3'], arp: ['D4','G4'] },
   { bass: ['C3','G2'], arp: ['E4','G4'] },
@@ -35,6 +36,46 @@ const A_CHORDS = [
   { bass: ['F2','C3'], arp: ['F4','A4'] },
   { bass: ['C3','G2'], arp: ['E4','G4'] },
   { bass: ['F2','C3'], arp: ['F4','A4'] },
+];
+
+
+// ---------------------------------------------------------------------------
+// Tune A — the revised default. C major, 148 BPM, 4 bars, about 6.5 s per loop.
+// Bars 1-2: the first complete stanza of the earlier tune A (question, ending on G).
+// Bars 3-4: the SAME melody, same rhythm, lifted a perfect fourth into F major,
+// with a fuller arrangement: a diatonic third below the lead, an octave shimmer,
+// and a deep tuba-like pluck on beats 1 and 3 plus a pickup into the lift.
+// The lifted phrase ends on C, which leads straight back to the opening C.
+// ---------------------------------------------------------------------------
+const A_LEAD = [
+  [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+  [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'F5',2],[2,'A5',2],[4,'C6',2],[6,'A5',2],[8,'C6',2],[10,'A5',2],[12,'G5',2],[14,'F5',2]],
+  [[0,'E5',2],[2,'G5',2],[4,'C6',2],[6,'G5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+];
+const A_HARMONY = [
+  [],
+  [],
+  [[0,'D5',2],[2,'F5',2],[4,'A5',2],[6,'F5',2],[8,'A5',2],[10,'F5',2],[12,'E5',2],[14,'D5',2]],
+  [[0,'C5',2],[2,'E5',2],[4,'A5',2],[6,'E5',2],[8,'E5',2],[10,'C5',2],[12,'Bb4',2],[14,'A4',2]],
+];
+const A_SHIMMER = [
+  [],
+  [],
+  [[0,'F6',2],[2,'A6',2],[4,'C7',2],[6,'A6',2],[8,'C7',2],[10,'A6',2],[12,'G6',2],[14,'F6',2]],
+  [[0,'E6',2],[2,'G6',2],[4,'C7',2],[6,'G6',2],[8,'G6',2],[10,'E6',2],[12,'D6',2],[14,'C6',2]],
+];
+const A_TUBA = [
+  [],
+  [[14,'C2',1]],
+  [[0,'F2',1],[8,'F2',1]],
+  [[0,'C2',1],[8,'C2',1]],
+];
+const A_CHORDS = [
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
+  { bass: ['G2','D3'], arp: ['D4','G4'] },
+  { bass: ['F2','C3'], arp: ['F4','A4'] },
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -115,10 +156,34 @@ function makeTune({ id, title, key, tempo, form, chords, lead, swing = 0, bassWa
   };
 }
 
+function makeTuneA() {
+  const tune = makeTune({
+    id: 'A', title: 'Bright and bouncy, short loop', key: 'C major, lifted to F major', tempo: 148,
+    form: 'statement, lifted repeat', chords: A_CHORDS, lead: A_LEAD, arpStyle: 'eighths',
+  });
+  const lead = tune.voices[0];
+  lead.wave = 'arcade';
+  lead.gain = 0.15;
+  lead.legato = 1.0;
+  lead.attack = 0.016;
+  lead.layers = [{ cents: 7, gain: 0.42 }, { ratio: 2, gain: 0.10 }];
+  tune.voices[1].gain = 0.18;
+  tune.voices[2].wave = 'arcade';
+  tune.voices[2].gain = 0.030;
+  tune.voices.push(
+    { name: 'harmony', wave: 'arcade', gain: 0.070, legato: 1.0, attack: 0.016, vibrato: true, layers: [{ cents: -6, gain: 0.35 }], bars: A_HARMONY },
+    { name: 'shimmer', wave: 'triangle', gain: 0.022, legato: 0.9, bars: A_SHIMMER },
+    { name: 'tuba', wave: 'tuba', gain: 0.30, legato: 1, pluck: true, bars: A_TUBA },
+  );
+  tune.echo = { steps: 3, feedback: 0.22, wet: 0.16 };
+  return tune;
+}
+
 export const MOVE_TUNES = {
-  A: makeTune({
-    id: 'A', title: 'Bright and bouncy', key: 'C major', tempo: 148,
-    form: 'AABA', chords: A_CHORDS, lead: A_LEAD, leadDuty: 0.25, arpStyle: 'eighths',
+  A: makeTuneA(),
+  A1: makeTune({
+    id: 'A1', title: 'Bright and bouncy, earlier 8-bar version', key: 'C major', tempo: 148,
+    form: 'AABA', chords: A1_CHORDS, lead: A1_LEAD, leadDuty: 0.25, arpStyle: 'eighths',
   }),
   B: makeTune({
     id: 'B', title: 'Sweet and lyrical', key: 'F major', tempo: 144,
@@ -132,6 +197,7 @@ export const MOVE_TUNES = {
 
 export function resolveTuneId(requested) {
   const id = String(requested || MOVE_MUSIC_TUNE || 'A').toUpperCase();
+  if (id === 'A2') return 'A'; // A2 was the working name of the revised A
   return MOVE_TUNES[id] ? id : 'A';
 }
 
@@ -181,6 +247,9 @@ export function buildSequence(tune) {
         wave: voice.wave,
         duty: voice.duty,
         gain: voice.gain,
+        attack: voice.attack,
+        layers: voice.layers,
+        pluck: !!voice.pluck,
         note: ev.note,
         frequency: noteFrequency(ev.note),
         length: sounding,
@@ -202,6 +271,24 @@ export function pulseHarmonics(duty, count = 32) {
   return { real, imag };
 }
 
+// Warm arcade lead: a custom harmonic recipe, not a plain square or pulse.
+// Strong fundamental, a clear second harmonic for body, then a smooth rolloff,
+// with a little presence around the fifth and sixth harmonics.
+export const ARCADE_HARMONICS = [0, 1.0, 0.46, 0.30, 0.14, 0.11, 0.09, 0.04, 0.03, 0.02, 0.012];
+// Deep tuba-like pluck: strong fundamental and low harmonics for a bit of growl.
+export const TUBA_HARMONICS = [0, 1.0, 0.55, 0.38, 0.16, 0.10, 0.05, 0.03];
+
+function harmonicWave(ctx, amps) {
+  const real = new Float32Array(amps.length);
+  const imag = new Float32Array(amps.length);
+  for (let k = 1; k < amps.length; k++) imag[k] = amps[k];
+  return ctx.createPeriodicWave(real, imag);
+}
+
+function stepSecondsFor(bpm) {
+  return 60 / bpm / 4;
+}
+
 const LOOKAHEAD_S = 0.12;
 const GATE_ATTACK_S = 0.008;
 const GATE_RELEASE_S = 0.018;
@@ -214,6 +301,7 @@ export function createMoveMusic(ctx, {
   const sequence = buildSequence(selected);
   const totalSteps = selected.stepsPerBar * selected.bars;
   const bpm = tempo || tuneTempo(selected);
+  let stepSeconds = stepSecondsFor(bpm);
 
   const output = ctx.createGain();
   output.gain.value = Math.max(0, Math.min(1, volume));
@@ -228,13 +316,36 @@ export function createMoveMusic(ctx, {
 
   const waves = new Map();
   for (const v of selected.voices) {
-    if (v.wave === 'pulse' && !waves.has(v.duty)) {
+    if (v.wave === 'pulse' && !waves.has('pulse' + v.duty)) {
       const h = pulseHarmonics(v.duty);
-      waves.set(v.duty, ctx.createPeriodicWave(h.real, h.imag));
+      waves.set('pulse' + v.duty, ctx.createPeriodicWave(h.real, h.imag));
     }
   }
+  waves.set('arcade', harmonicWave(ctx, ARCADE_HARMONICS));
+  waves.set('tuba', harmonicWave(ctx, TUBA_HARMONICS));
 
-  let stepSeconds = 60 / bpm / 4;
+  // Optional subtle echo, timed to the tune (a dotted eighth for tune A).
+  let echoIn = filter;
+  if (selected.echo) {
+    const echoDelay = ctx.createDelay(2);
+    echoDelay.delayTime.value = selected.echo.steps * stepSeconds;
+    const feedback = ctx.createGain();
+    feedback.gain.value = selected.echo.feedback;
+    const wet = ctx.createGain();
+    wet.gain.value = selected.echo.wet;
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 2600;
+    echoIn = ctx.createGain();
+    echoIn.connect(filter);
+    echoIn.connect(echoDelay);
+    echoDelay.connect(tone);
+    tone.connect(feedback);
+    feedback.connect(echoDelay);
+    tone.connect(wet);
+    wet.connect(filter);
+  }
+
   let savedPosition = 0;
   let segment = null;
   let timer = null;
@@ -250,41 +361,67 @@ export function createMoveMusic(ctx, {
   function playNote(seg, event, time, offsetSteps = 0) {
     const duration = (event.length - offsetSteps) * stepSeconds;
     if (duration <= 0.006) return;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    if (event.wave === 'pulse') osc.setPeriodicWave(waves.get(event.duty));
-    else osc.type = event.wave;
-    osc.frequency.setValueAtTime(event.frequency, time);
-    if (event.vibrato && duration > 0.22) {
-      const lfo = ctx.createOscillator();
-      const depth = ctx.createGain();
-      lfo.frequency.setValueAtTime(5.2, time);
-      depth.gain.setValueAtTime(0, time);
-      depth.gain.linearRampToValueAtTime(event.frequency * 0.006, time + 0.12);
-      lfo.connect(depth);
-      depth.connect(osc.frequency);
-      lfo.start(time);
-      lfo.stop(time + duration + 0.02);
-    }
+    const layers = [{ ratio: 1, cents: 0, gain: 1 }, ...(event.layers || [])];
+    for (const layer of layers) {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      if (event.wave === 'pulse') osc.setPeriodicWave(waves.get('pulse' + event.duty));
+      else if (event.wave === 'arcade' || event.wave === 'tuba') osc.setPeriodicWave(waves.get(event.wave));
+      else osc.type = event.wave;
+      const freq = event.frequency * (layer.ratio || 1);
+      osc.frequency.setValueAtTime(freq, time);
+      if (layer.cents && osc.detune) osc.detune.setValueAtTime(layer.cents, time);
+      if (event.pluck) {
+        // Quick downward pitch dip gives the pluck a round, punchy start.
+        osc.frequency.setValueAtTime(freq * 1.5, time);
+        osc.frequency.exponentialRampToValueAtTime(freq, time + 0.045);
+      }
+      if (event.vibrato && duration > 0.16 && (layer.ratio || 1) === 1) {
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.setValueAtTime(5.0, time);
+        depth.gain.setValueAtTime(0, time);
+        // Delayed vibrato: steady at first, then a gentle wobble.
+        depth.gain.setValueAtTime(0, time + 0.11);
+        depth.gain.linearRampToValueAtTime(freq * 0.0045, time + 0.24);
+        lfo.connect(depth);
+        depth.connect(osc.frequency);
+        lfo.start(time);
+        lfo.stop(time + duration + 0.03);
+      }
 
-    const attack = Math.min(0.008, duration / 5);
-    const release = Math.min(0.028, duration / 3);
-    env.gain.setValueAtTime(0, time);
-    env.gain.linearRampToValueAtTime(event.gain, time + attack);
-    env.gain.setValueAtTime(event.gain, time + Math.max(attack, duration - release));
-    env.gain.linearRampToValueAtTime(0, time + duration);
-    osc.connect(env);
-    env.connect(seg.gate);
-    const voice = { osc, env, end: time + duration + 0.01 };
-    seg.voices.add(voice);
-    osc.onended = () => {
-      osc.disconnect();
-      env.disconnect();
-      seg.voices.delete(voice);
-      if (seg.closed && seg.voices.size === 0) seg.gate.disconnect();
-    };
-    osc.start(time);
-    osc.stop(voice.end);
+      const level = event.gain * layer.gain;
+      if (event.pluck) {
+        env.gain.setValueAtTime(0, time);
+        env.gain.linearRampToValueAtTime(level, time + 0.004);
+        env.gain.exponentialRampToValueAtTime(Math.max(0.0008, level * 0.18), time + 0.11);
+        const tail = Math.max(0.16, Math.min(duration, 0.26));
+        env.gain.exponentialRampToValueAtTime(0.0005, time + tail);
+        env.gain.linearRampToValueAtTime(0, time + tail + 0.01);
+      } else {
+        const attack = Math.min(event.attack || 0.008, duration / 4);
+        const release = Math.min(0.03, duration / 3);
+        env.gain.setValueAtTime(0, time);
+        env.gain.linearRampToValueAtTime(level, time + attack);
+        env.gain.setValueAtTime(level, time + Math.max(attack, duration - release));
+        env.gain.linearRampToValueAtTime(0, time + duration);
+      }
+      osc.connect(env);
+      env.connect(seg.gate);
+      const stopAt = event.pluck
+        ? time + Math.max(0.18, Math.min(duration, 0.27)) + 0.02
+        : time + duration + 0.01;
+      const voice = { osc, env, end: stopAt };
+      seg.voices.add(voice);
+      osc.onended = () => {
+        osc.disconnect();
+        env.disconnect();
+        seg.voices.delete(voice);
+        if (seg.closed && seg.voices.size === 0) seg.gate.disconnect();
+      };
+      osc.start(time);
+      osc.stop(voice.end);
+    }
   }
 
   function eventsAt(step) {
@@ -314,7 +451,7 @@ export function createMoveMusic(ctx, {
     const gate = ctx.createGain();
     gate.gain.setValueAtTime(0, now);
     gate.gain.linearRampToValueAtTime(1, now + GATE_ATTACK_S);
-    gate.connect(filter);
+    gate.connect(echoIn);
     const p = savedPosition;
     const whole = Math.floor(p + 1e-7);
     const fractional = p - whole > 1e-7;

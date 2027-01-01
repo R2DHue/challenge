@@ -38,7 +38,7 @@ export const MOVE_MUSIC_VOLUME = 0.45;         // Music volume from 0 (silent) t
 export const MOVE_MUSIC_TEMPO_BPM = 0;         // 0 = use the selected tune's own tempo (A 148, B 144, C 140). A positive value overrides it
 export const MOVE_MUSIC_FAST_ON = false;       // Optional faster version of the same tune
 export const MOVE_MUSIC_FAST_MULTIPLIER = 1.5; // Tempo multiplier when MOVE_MUSIC_FAST_ON is true
-export const MOVE_MUSIC_TUNE = 'A';            // Which movement tune plays: 'A' bright and bouncy, 'B' sweet and lyrical, 'C' jaunty. URL: ?tune=A|B|C
+export const MOVE_MUSIC_TUNE = 'A';            // Which movement tune plays: 'A' revised short loop (default), 'A1' earlier 8-bar A, 'B' sweet and lyrical, 'C' jaunty. URL: ?tune=A|A1|B|C
 export const MOVE_MUSIC_STOP_HOLD_MS = 320;    // Keep the music going through stops shorter than this (milliseconds), so brief pauses do not chop it
 
 // Painting & lap rules

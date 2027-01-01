@@ -15,10 +15,13 @@ assert.equal(MOVE_MUSIC_TUNE, 'A');
 assert.ok(MOVE_MUSIC_STOP_HOLD_MS >= 250 && MOVE_MUSIC_STOP_HOLD_MS <= 400);
 assert.equal(resolveTuneId('b'), 'B');
 assert.equal(resolveTuneId('nope'), 'A');
+assert.equal(resolveTuneId('a1'), 'A1');
+assert.equal(resolveTuneId('a2'), 'A');
+assert.equal(MOVE_TUNES.A1.bars, 8);
 
 for (const id of ['A', 'B', 'C']) {
   const tune = MOVE_TUNES[id];
-  assert.equal(tune.bars, 8, id);
+  assert.equal(tune.bars, id === 'A' ? 4 : 8, id);
   assert.ok(tune.tempo >= 132 && tune.tempo <= 152, id + ' tempo');
   for (const voice of tune.voices) {
     assert.equal(voice.bars.length, tune.bars, id + ' ' + voice.name);
@@ -37,7 +40,7 @@ for (const id of ['A', 'B', 'C']) {
     assert.deepEqual(bar.map(n => n[0]), [0, 2, 4, 6, 8, 10, 12, 14], id + ' bass eighths');
   }
   const seq = buildSequence(tune);
-  assert.equal(seq.length, 128);
+  assert.equal(seq.length, tune.bars * 16);
 }
 assert.equal(noteFrequency('A4'), 440);
 assert.notDeepEqual(MOVE_TUNES.A.voices[0].bars, MOVE_TUNES.B.voices[0].bars);
@@ -47,10 +50,11 @@ class Param {
   constructor(value = 1) { this.value = value; this.events = []; }
   setValueAtTime(v, t) { this.value = v; this.events.push(['set', v, t]); }
   linearRampToValueAtTime(v, t) { this.value = v; this.events.push(['ramp', v, t]); }
+  exponentialRampToValueAtTime(v, t) { this.value = v; this.events.push(['expramp', v, t]); }
   cancelScheduledValues(t) { this.events.push(['cancel', t]); }
 }
 class Node {
-  constructor(ctx) { this.ctx = ctx; this.gain = new Param(); this.frequency = new Param(); this.Q = new Param(); }
+  constructor(ctx) { this.ctx = ctx; this.gain = new Param(); this.frequency = new Param(); this.detune = new Param(); this.delayTime = new Param(); this.Q = new Param(); }
   connect() {}
   disconnect() {}
   setPeriodicWave() {}
@@ -63,6 +67,7 @@ const context = () => ({
   createBiquadFilter() { return new Node(this); },
   createOscillator() { return new Node(this); },
   createPeriodicWave() { return {}; },
+  createDelay() { return new Node(this); },
 });
 
 const ctx = context();
@@ -104,14 +109,14 @@ music.stop({ reset: true });
 assert.equal(music.getState().step, 0);
 const before = ctx.starts.length;
 music.start();
-advanceTo(ctx.currentTime + 128 * step + 0.01);
+advanceTo(ctx.currentTime + 64 * step + 0.01);
 const first = ctx.starts[before].frequency.value;
-const loopStart = ctx.starts[before].started + 128 * step;
+const loopStart = ctx.starts[before].started + 64 * step;
 assert.ok(ctx.starts.slice(before).some(o => Math.abs(o.started - loopStart) < 1e-6 && o.frequency.value === first));
 music.duck(0.6, 0.12);
 music.stop();
 
-for (const id of ['B', 'C']) {
+for (const id of ['A1', 'B', 'C']) {
   const c = context();
   const m = createMoveMusic(c, { tune: id, useTimer: false });
   m.start();
@@ -128,7 +133,7 @@ assert.equal(disabledCtx.starts.length, 0);
 
 const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 assert.ok(sw.includes("'./engine/audio/move-music.js'"));
-assert.ok(sw.includes('sb-challenge-v6'));
+assert.ok(sw.includes('sb-challenge-v8'));
 const main = fs.readFileSync(new URL('../engine/main.js', import.meta.url), 'utf8');
 assert.ok(main.includes("sp.get('tune')"));
 console.log('ALL MUSIC TESTS PASSED');

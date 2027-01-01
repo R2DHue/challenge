@@ -33,13 +33,13 @@ Paint around each lettered building in order, in one continuous motion. Reversin
 
 ## Movement music
 
-Three original candidate tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'B'`, or `'C'`, and `?tune=A|B|C` overrides that choice.
+Original movement tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'A1'`, `'B'`, or `'C'`, and `?tune=A|A1|B|C` overrides that choice. The default `'A'` is the revised short loop. `'A1'` is the earlier 8-bar A. `'A2'` is accepted as another name for the revised A.
 
-- A is bright and bouncy: C major, 148 BPM, chords I–V–vi–IV, form AABA.
+- A is bright and bouncy: 4 bars at 148 BPM. The first 2 bars are the opening stanza of the earlier A in C major, ending on G. The next 2 bars repeat that melody a perfect fourth higher in F major, with added harmony a third below, an octave shimmer, and a tuba-like pluck, and end on C so the loop returns to C major.
 - B is sweet and lyrical: F major, 144 BPM, chords I–vi–IV–V, form ABAC.
 - C is jaunty: G major, 140 BPM, chords I–IV–I–V, form AABA.
 
-Each tune is 8 bars. The accompaniment keeps a continuous eighth-note pulse, and the lead is nearly legato.
+A1, B, and C are 8 bars. A is 4 bars. The accompaniment keeps a continuous eighth-note pulse, and the lead is legato. Tune A uses a custom warm arcade waveform, a slightly detuned second voice, a quiet octave layer, delayed vibrato, and a subtle dotted-eighth echo.
 The music plays only while the StarBuggy moves during an active Challenge Screen.
 If the car stops, the music keeps going for `MOVE_MUSIC_STOP_HOLD_MS` (320 ms) and then fades out in 18 ms.
 If the car moves again before that hold ends, the music continues without a break.
