@@ -4,7 +4,7 @@ import {
   MOVE_TUNES, createMoveMusic, noteFrequency, resolveTuneId, buildSequence,
 } from '../engine/audio/move-music.js';
 import {
-  MOVE_MUSIC_ON, MOVE_MUSIC_VOLUME, MOVE_MUSIC_FAST_ON, MOVE_MUSIC_TUNE, MOVE_MUSIC_STOP_HOLD_MS,
+  MOVE_MUSIC_ON, MOVE_MUSIC_VOLUME, MOVE_MUSIC_FAST_ON, MOVE_MUSIC_TUNE, MOVE_MUSIC_STOP_HOLD_MS, MOVE_MUSIC_TUBA_FROM_START,
 } from '../engine/sim/config.js';
 import fs from 'node:fs';
 
@@ -125,6 +125,38 @@ for (const id of ['A1', 'B', 'C']) {
   m.stop();
 }
 
+assert.equal(MOVE_MUSIC_TUBA_FROM_START, false);
+{
+  const tuba = MOVE_TUNES.A.voices.find(v => v.name === 'tuba');
+  assert.deepEqual(tuba.bars[0], []);
+  assert.equal(tuba.bars[1].length, 1, 'pickup before the lifted half');
+  const collect = (sequence) => sequence.flatMap((events, i) => events.filter(e => e.voice === 'tuba').map(e => ({ ...e, i })));
+  for (const fromStart of [false, true]) {
+    const c = context();
+    const m = createMoveMusic(c, { tempo: 148, tune: 'A', useTimer: false, tubaFromStart: fromStart });
+    m.start();
+    for (let t = 0; t < 64 * step - 0.13; t += 0.05) { c.currentTime = t; m.pump(); }
+    const c2 = noteFrequency('C2');
+    // Only the tuba uses C2 in tune A.
+    const low = c.starts.filter(o => Math.abs(o.frequency.value - c2) < 1e-6);
+    assert.ok(low.length > 0);
+    for (const o of low) {
+      assert.equal(o.frequency.events.length, 1, 'tuba has no pitch burst');
+      const total = o.stopped - o.started - 0.01;
+      const eighth = 60 / 148 / 2;
+      assert.ok(total >= eighth * 0.999 && total <= eighth * 1.15, 'tuba lasts a full eighth: ' + total);
+    }
+    const firstLow = low[0].started;
+    if (fromStart) assert.ok(Math.abs(firstLow) < 1e-6, 'tuba from bar 1');
+    else assert.ok(Math.abs(firstLow - 32 * step) < 1e-6, 'first low tuba at bar 3');
+    m.stop();
+  }
+  const defaultEvents = collect(buildSequence(MOVE_TUNES.A));
+  assert.deepEqual(defaultEvents.map(e => e.i), [30, 32, 36, 40, 44, 48, 52, 56, 60]);
+  assert.deepEqual(defaultEvents.map(e => e.note), ['G2','C2','G2','C2','G2','C2','G2','C2','G2']);
+  for (const e of defaultEvents) assert.ok(Math.abs(e.length - 2.2) < 1e-9);
+}
+
 const disabledCtx = context();
 const disabled = createMoveMusic(disabledCtx, { enabled: false, useTimer: false });
 disabled.start();
@@ -133,7 +165,8 @@ assert.equal(disabledCtx.starts.length, 0);
 
 const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 assert.ok(sw.includes("'./engine/audio/move-music.js'"));
-assert.ok(sw.includes('sb-challenge-v8'));
+assert.ok(sw.includes('sb-challenge-v9'));
 const main = fs.readFileSync(new URL('../engine/main.js', import.meta.url), 'utf8');
 assert.ok(main.includes("sp.get('tune')"));
+assert.ok(main.includes("sp.get('tuba')"));
 console.log('ALL MUSIC TESTS PASSED');

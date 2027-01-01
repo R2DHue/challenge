@@ -39,6 +39,8 @@ Original movement tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'A1'`, 
 - B is sweet and lyrical: F major, 144 BPM, chords I–vi–IV–V, form ABAC.
 - C is jaunty: G major, 140 BPM, chords I–IV–I–V, form AABA.
 
+Tune A's low tuba alternates C2 and G2 on every quarter-note beat, the same two notes in both halves. Each note lasts 110% of an eighth note (about 223 ms at 148 BPM), with a soft 10 ms attack and a gentle release. By default it enters with a pickup at the end of bar 2 and plays through bars 3-4. Set `MOVE_MUSIC_TUBA_FROM_START = true`, or open the game with `?tuba=start`, to play it from bar 1.
+
 A1, B, and C are 8 bars. A is 4 bars. The accompaniment keeps a continuous eighth-note pulse, and the lead is legato. Tune A uses a custom warm arcade waveform, a slightly detuned second voice, a quiet octave layer, delayed vibrato, and a subtle dotted-eighth echo.
 The music plays only while the StarBuggy moves during an active Challenge Screen.
 If the car stops, the music keeps going for `MOVE_MUSIC_STOP_HOLD_MS` (320 ms) and then fades out in 18 ms.

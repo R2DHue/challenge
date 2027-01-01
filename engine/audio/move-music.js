@@ -8,6 +8,7 @@ import {
   MOVE_MUSIC_FAST_MULTIPLIER,
   MOVE_MUSIC_FAST_ON,
   MOVE_MUSIC_TEMPO_BPM,
+  MOVE_MUSIC_TUBA_FROM_START,
   MOVE_MUSIC_TUNE,
 } from '../sim/config.js';
 
@@ -44,7 +45,7 @@ const A1_CHORDS = [
 // Bars 1-2: the first complete stanza of the earlier tune A (question, ending on G).
 // Bars 3-4: the SAME melody, same rhythm, lifted a perfect fourth into F major,
 // with a fuller arrangement: a diatonic third below the lead, an octave shimmer,
-// and a deep tuba-like pluck on beats 1 and 3 plus a pickup into the lift.
+// and a warm low tuba alternating C2 and G2 on each beat, plus a pickup into the lift.
 // The lifted phrase ends on C, which leads straight back to the opening C.
 // ---------------------------------------------------------------------------
 const A_LEAD = [
@@ -65,12 +66,16 @@ const A_SHIMMER = [
   [[0,'F6',2],[2,'A6',2],[4,'C7',2],[6,'A6',2],[8,'C7',2],[10,'A6',2],[12,'G6',2],[14,'F6',2]],
   [[0,'E6',2],[2,'G6',2],[4,'C7',2],[6,'G6',2],[8,'G6',2],[10,'E6',2],[12,'D6',2],[14,'C6',2]],
 ];
+// The same low fifth, C2 and G2, fits both C major and F major.
+// One bounce per quarter-note beat, each note lasting a little over an eighth.
+const TUBA_BOUNCE = [[0,'C2',2],[4,'G2',2],[8,'C2',2],[12,'G2',2]];
 const A_TUBA = [
   [],
-  [[14,'C2',1]],
-  [[0,'F2',1],[8,'F2',1]],
-  [[0,'C2',1],[8,'C2',1]],
+  [[14,'G2',2]], // pickup into C2 at the start of the lifted half
+  TUBA_BOUNCE,
+  TUBA_BOUNCE,
 ];
+const A_TUBA_FROM_START = [TUBA_BOUNCE, TUBA_BOUNCE, TUBA_BOUNCE, TUBA_BOUNCE];
 const A_CHORDS = [
   { bass: ['C3','G2'], arp: ['E4','G4'] },
   { bass: ['G2','D3'], arp: ['D4','G4'] },
@@ -173,7 +178,7 @@ function makeTuneA() {
   tune.voices.push(
     { name: 'harmony', wave: 'arcade', gain: 0.070, legato: 1.0, attack: 0.016, vibrato: true, layers: [{ cents: -6, gain: 0.35 }], bars: A_HARMONY },
     { name: 'shimmer', wave: 'triangle', gain: 0.022, legato: 0.9, bars: A_SHIMMER },
-    { name: 'tuba', wave: 'tuba', gain: 0.30, legato: 1, pluck: true, bars: A_TUBA },
+    { name: 'tuba', wave: 'tuba', gain: 0.16, legato: 1.10, pluck: true, bars: A_TUBA },
   );
   tune.echo = { steps: 3, feedback: 0.22, wet: 0.16 };
   return tune;
@@ -275,8 +280,8 @@ export function pulseHarmonics(duty, count = 32) {
 // Strong fundamental, a clear second harmonic for body, then a smooth rolloff,
 // with a little presence around the fifth and sixth harmonics.
 export const ARCADE_HARMONICS = [0, 1.0, 0.46, 0.30, 0.14, 0.11, 0.09, 0.04, 0.03, 0.02, 0.012];
-// Deep tuba-like pluck: strong fundamental and low harmonics for a bit of growl.
-export const TUBA_HARMONICS = [0, 1.0, 0.55, 0.38, 0.16, 0.10, 0.05, 0.03];
+// Warm low tuba: strong fundamental and a few soft low harmonics, with no buzzy upper harmonics.
+export const TUBA_HARMONICS = [0, 1.0, 0.40, 0.18, 0.06, 0.02];
 
 function harmonicWave(ctx, amps) {
   const real = new Float32Array(amps.length);
@@ -295,9 +300,12 @@ const GATE_RELEASE_S = 0.018;
 
 export function createMoveMusic(ctx, {
   volume = 0.45, tempo = null, enabled = true, destination = ctx.destination,
-  useTimer = true, tune = MOVE_MUSIC_TUNE,
+  useTimer = true, tune = MOVE_MUSIC_TUNE, tubaFromStart = MOVE_MUSIC_TUBA_FROM_START,
 } = {}) {
-  const selected = getMoveTune(tune);
+  const base = getMoveTune(tune);
+  const selected = tubaFromStart && base.id === 'A'
+    ? { ...base, voices: base.voices.map((v) => v.name === 'tuba' ? { ...v, bars: A_TUBA_FROM_START } : v) }
+    : base;
   const sequence = buildSequence(selected);
   const totalSteps = selected.stepsPerBar * selected.bars;
   const bpm = tempo || tuneTempo(selected);
@@ -371,11 +379,6 @@ export function createMoveMusic(ctx, {
       const freq = event.frequency * (layer.ratio || 1);
       osc.frequency.setValueAtTime(freq, time);
       if (layer.cents && osc.detune) osc.detune.setValueAtTime(layer.cents, time);
-      if (event.pluck) {
-        // Quick downward pitch dip gives the pluck a round, punchy start.
-        osc.frequency.setValueAtTime(freq * 1.5, time);
-        osc.frequency.exponentialRampToValueAtTime(freq, time + 0.045);
-      }
       if (event.vibrato && duration > 0.16 && (layer.ratio || 1) === 1) {
         const lfo = ctx.createOscillator();
         const depth = ctx.createGain();
@@ -392,12 +395,14 @@ export function createMoveMusic(ctx, {
 
       const level = event.gain * layer.gain;
       if (event.pluck) {
+        // Rounded attack, a full body with a gentle fall, and a soft release.
+        const attack = Math.min(0.010, duration / 4);
         env.gain.setValueAtTime(0, time);
-        env.gain.linearRampToValueAtTime(level, time + 0.004);
-        env.gain.exponentialRampToValueAtTime(Math.max(0.0008, level * 0.18), time + 0.11);
-        const tail = Math.max(0.16, Math.min(duration, 0.26));
-        env.gain.exponentialRampToValueAtTime(0.0005, time + tail);
-        env.gain.linearRampToValueAtTime(0, time + tail + 0.01);
+        env.gain.linearRampToValueAtTime(level * 0.5, time + attack * 0.5);
+        env.gain.linearRampToValueAtTime(level, time + attack);
+        env.gain.linearRampToValueAtTime(level * 0.72, time + duration * 0.75);
+        env.gain.linearRampToValueAtTime(level * 0.30, time + duration * 0.90);
+        env.gain.linearRampToValueAtTime(0, time + duration);
       } else {
         const attack = Math.min(event.attack || 0.008, duration / 4);
         const release = Math.min(0.03, duration / 3);
@@ -408,9 +413,7 @@ export function createMoveMusic(ctx, {
       }
       osc.connect(env);
       env.connect(seg.gate);
-      const stopAt = event.pluck
-        ? time + Math.max(0.18, Math.min(duration, 0.27)) + 0.02
-        : time + duration + 0.01;
+      const stopAt = time + duration + 0.01;
       const voice = { osc, env, end: stopAt };
       seg.voices.add(voice);
       osc.onended = () => {

@@ -77,6 +77,8 @@ function parseParams(data) {
   const musicEnabled = musicParam === '0' ? false : musicParam === '1' ? true : MOVE_MUSIC_ON;
   const tuneParam = (sp.get('tune') || '').toUpperCase();
   const musicTune = ['A', 'A1', 'A2', 'B', 'C'].includes(tuneParam) ? tuneParam : undefined;
+  const tubaParam = (sp.get('tuba') || '').toLowerCase();
+  const tubaFromStart = tubaParam === 'start' ? true : undefined;
 
   return {
     levelIndex,
@@ -95,6 +97,7 @@ function parseParams(data) {
     muted,
     musicEnabled,
     musicTune,
+    tubaFromStart,
   };
 }
 
@@ -175,7 +178,7 @@ async function boot() {
   const screensData = await screensResp.json();
   const carShapes = await carResp.json();
   const screens = screensData.screens || [];
-  const { levelIndex: initialLevelIndex, overrides, muted, musicEnabled, musicTune } = parseParams(screensData);
+  const { levelIndex: initialLevelIndex, overrides, muted, musicEnabled, musicTune, tubaFromStart } = parseParams(screensData);
 
   const canvas = document.getElementById('stage');
   const dpad = document.getElementById('dpad');
@@ -201,7 +204,7 @@ async function boot() {
   let state = createChallengeState(currentScreen, currentOptions);
 
   const renderer = createCanvas2DRenderer(canvas, carShapes);
-  const audio = createAudioSynth(muted, { musicEnabled, tune: musicTune });
+  const audio = createAudioSynth(muted, { musicEnabled, tune: musicTune, ...(tubaFromStart === undefined ? {} : { tubaFromStart }) });
 
   function applyLevelTheme() {
     document.documentElement.style.setProperty('--paint', currentOptions.paintColor);

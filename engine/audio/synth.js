@@ -5,6 +5,7 @@ import {
   MOVE_MUSIC_ON,
   MOVE_MUSIC_STOP_HOLD_MS,
   MOVE_MUSIC_TEMPO_BPM,
+  MOVE_MUSIC_TUBA_FROM_START,
   MOVE_MUSIC_TUNE,
   MOVE_MUSIC_VOLUME,
 } from '../sim/config.js';
@@ -17,7 +18,7 @@ const WRONG_SOUND = { url: './sounds/wrong_gentler.mp3', offset: 0.05, gain: 0.8
 // Bright major-pentatonic arcade scale climbing across letters 1..10
 const CLAIM_NOTES_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
-export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUSIC_ON, tune = MOVE_MUSIC_TUNE } = {}) {
+export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUSIC_ON, tune = MOVE_MUSIC_TUNE, tubaFromStart = MOVE_MUSIC_TUBA_FROM_START } = {}) {
   let ctx = null;
   let muted = !!initialMuted;
   let music = null;
@@ -40,6 +41,7 @@ export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUS
           tempo: tuneTempo(getMoveTune(tuneId)),
           enabled: musicEnabled,
           tune: tuneId,
+          tubaFromStart,
         });
       }
       music.start();

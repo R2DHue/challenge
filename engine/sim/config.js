@@ -40,6 +40,9 @@ export const MOVE_MUSIC_FAST_ON = false;       // Optional faster version of the
 export const MOVE_MUSIC_FAST_MULTIPLIER = 1.5; // Tempo multiplier when MOVE_MUSIC_FAST_ON is true
 export const MOVE_MUSIC_TUNE = 'A';            // Which movement tune plays: 'A' revised short loop (default), 'A1' earlier 8-bar A, 'B' sweet and lyrical, 'C' jaunty. URL: ?tune=A|A1|B|C
 export const MOVE_MUSIC_STOP_HOLD_MS = 320;    // Keep the music going through stops shorter than this (milliseconds), so brief pauses do not chop it
+// false = tune A's low tuba plays only in the lifted second half, plus the pickup into it.
+// true = the tuba plays from the first beat of bar 1 through the whole loop. URL: ?tuba=start
+export const MOVE_MUSIC_TUBA_FROM_START = false;
 
 // Painting & lap rules
 export const REQUIRE_ORDER = true;           // true = letters must be painted in order (default); ?order=0 = any order

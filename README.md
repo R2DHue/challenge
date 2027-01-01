@@ -65,6 +65,8 @@ Restarting or changing levels starts the selected tune from the beginning.
 - **B — sweet and lyrical:** F major, 144 BPM, I–vi–IV–V, ABAC.
 - **C — jaunty:** G major, 140 BPM, I–IV–I–V, AABA.
 
+Tune A's low tuba alternates C2 and G2 on every quarter-note beat, the same two notes in both halves. Each note lasts 110% of an eighth note (about 223 ms at 148 BPM), with a soft 10 ms attack and a gentle release. By default it enters with a pickup at the end of bar 2 and plays through bars 3-4. Set `MOVE_MUSIC_TUBA_FROM_START = true`, or open the game with `?tuba=start`, to play it from bar 1.
+
 Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `MOVE_MUSIC_ON = true` — Enable or disable movement music.
 - `MOVE_MUSIC_VOLUME = 0.45` — Music volume, from 0 to 1.
@@ -73,6 +75,7 @@ Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `MOVE_MUSIC_FAST_MULTIPLIER = 1.5` — Faster-version tempo multiplier.
 - `MOVE_MUSIC_TUNE = 'A'` — Choose `'A'` (revised short loop, default), `'A1'` (earlier 8-bar A), `'B'`, or `'C'`.
 - `MOVE_MUSIC_STOP_HOLD_MS = 320` — Keep playing through stops shorter than this many milliseconds.
+- `MOVE_MUSIC_TUBA_FROM_START = false` — Play tune A's tuba from bar 1 when enabled.
 
 ## Levels (19)
 
@@ -115,6 +118,7 @@ Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `?look=blue|black|night` — Board color look (default `blue`).
 - `?music=0` — Disable movement music only (`?music=1` enables it).
 - `?tune=A|A1|B|C` — Choose a movement tune for this visit. `?tune=A2` is the same as `?tune=A`.
+- `?tuba=start` — Play tune A's low tuba from bar 1 for this visit.
 - `?muted=1` — Start with all sound muted.
 
 ## Architecture & Tests
