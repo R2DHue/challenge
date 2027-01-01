@@ -140,11 +140,13 @@ export function createAudioSynth(initialMuted = false, { musicEnabled = MOVE_MUS
   }
 
   function playLetterClaimed(count) {
-    if (!muted && music) music.duck(0.22, 0.45);
+    if (!muted && music) music.duck(0.38, 0.22);
     const idx = Math.max(0, Math.min(CLAIM_NOTES_HZ.length - 1, (count || 1) - 1));
     const root = CLAIM_NOTES_HZ[idx];
-    tone({ freq: root, type: 'triangle', gain: 0.16, duration: 0.18 });
-    tone({ freq: root * 1.5, type: 'sine', gain: 0.10, duration: 0.22, delay: 0.05 });
+    // Louder than before so the letter-complete chime stays clear over the movement music.
+    tone({ freq: root, type: 'triangle', gain: 0.30, duration: 0.20 });
+    tone({ freq: root * 1.5, type: 'sine', gain: 0.18, duration: 0.26, delay: 0.05 });
+    tone({ freq: root * 2, type: 'triangle', gain: 0.08, duration: 0.16, delay: 0.02 });
   }
 
   function playLapBroken() {

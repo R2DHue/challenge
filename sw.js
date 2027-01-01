@@ -1,5 +1,5 @@
 // Service worker for StarBuggy Challenge Screens (offline-capable PWA).
-const CACHE = 'sb-challenge-v9';
+const CACHE = 'sb-challenge-v10';
 const FILES = [
   './',
   './index.html',

@@ -33,9 +33,9 @@ Paint around each lettered building in order, in one continuous motion. Reversin
 
 ## Movement music
 
-Original movement tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'A1'`, `'B'`, or `'C'`, and `?tune=A|A1|B|C` overrides that choice. The default `'A'` is the revised short loop. `'A1'` is the earlier 8-bar A. `'A2'` is accepted as another name for the revised A.
+Original movement tunes are available. `MOVE_MUSIC_TUNE` selects `'A'`, `'A3'`, `'A1'`, `'B'`, or `'C'`, and `?tune=A|A3|A1|B|C` overrides that choice. The default `'A'` repeats its opening a whole step higher, in D major. `'A3'` is the previous default, which lifted that repeat a fourth into F major. `'A1'` is the earlier 8-bar A. `'A2'` selects A3.
 
-- A is bright and bouncy: 4 bars at 148 BPM. The first 2 bars are the opening stanza of the earlier A in C major, ending on G. The next 2 bars repeat that melody a perfect fourth higher in F major, with added harmony a third below, an octave shimmer, and a tuba-like pluck, and end on C so the loop returns to C major.
+- A is bright and bouncy: 4 bars at 148 BPM. The first 2 bars are the opening stanza of the earlier A in C major, ending on G. The next 2 bars repeat that melody a whole step higher in D major, with the bass and arpeggio lifted by the same whole step, with added harmony a third below, an octave shimmer, and a tuba-like pluck, and end on A, which leads back to the opening C.
 - B is sweet and lyrical: F major, 144 BPM, chords I–vi–IV–V, form ABAC.
 - C is jaunty: G major, 140 BPM, chords I–IV–I–V, form AABA.
 

@@ -290,7 +290,7 @@ if (!process.env.REPORT) {
     c.pad({ x: -(GAMEPAD_STICK_DEADZONE + 0.03), y: 0 });
     assert.equal(direction(c.mgr.poll()), 'left');
     c.pad({ x: GAMEPAD_STICK_DEADZONE + 0.1, y: 0 });
-    assert.equal(direction(c.mgr.poll()), 'right', 'opposite stick direction remains immediate');
+    assert.equal(direction(c.mgr.poll()), null, 'opposite stick direction is held back briefly');
 
     // D-pad wins while held; releasing it returns to the stick, and releasing both is neutral.
     c.pad({ x: -0.85, y: -0.3, dpad: ['down'] });
@@ -315,6 +315,8 @@ if (!process.env.REPORT) {
     for (const { travel, turn } of PAIRS) {
       c.pad(); c.mgr.poll();
       c.pad(c.axes(turn, 0.85, travel, 0.30));
+      // A stick reversal is accepted only after a short deliberate hold.
+      for (let k = 0; k < 8 && direction(c.mgr.poll()) !== turn; k++) await new Promise(r => setTimeout(r, 20));
       assert.equal(direction(c.mgr.poll()), turn);
       for (let i = 0; i < 20; i++) {
         c.pad(c.axes(turn, 0.60, travel, i % 2 ? 0.76 : 0.50));
@@ -322,6 +324,7 @@ if (!process.env.REPORT) {
         assert.equal(direction(c.mgr.poll()), turn);
       }
       c.pad(c.axes(travel, 0.95, turn, 0.20));
+      for (let k = 0; k < 8 && direction(c.mgr.poll()) !== travel; k++) await new Promise(r => setTimeout(r, 20));
       assert.equal(direction(c.mgr.poll()), travel, 'a deliberate axis change is accepted');
     }
     c.mgr.destroy();
@@ -347,6 +350,13 @@ if (!process.env.REPORT) {
       assert.equal(car.dir, turn);
       c.set(mode, OPP[turn]);
       stepChallenge(st, c.mgr.poll(), FIXED_DT);
+      if (mode === 'stick') {
+        // Stick reversals must be held briefly; D-pad and touch stay immediate.
+        for (let k = 0; k < 12 && car.dir !== OPP[turn]; k++) {
+          await new Promise(r => setTimeout(r, 20));
+          stepChallenge(st, c.mgr.poll(), FIXED_DT);
+        }
+      }
       assert.equal(car.dir, OPP[turn]);
       assert.ok(st.events.some(e => e.type === 'reverse'));
       c.mgr.destroy();

@@ -9,6 +9,7 @@ import {
   MOVE_MUSIC_ON,
   REQUIRE_ORDER,
   TIMER_ON,
+  PAD_DEBUG_ON,
 } from './sim/config.js';
 import { createChallengeState } from './sim/state.js';
 import { stepChallenge } from './sim/step.js';
@@ -76,7 +77,7 @@ function parseParams(data) {
   const musicParam = sp.get('music');
   const musicEnabled = musicParam === '0' ? false : musicParam === '1' ? true : MOVE_MUSIC_ON;
   const tuneParam = (sp.get('tune') || '').toUpperCase();
-  const musicTune = ['A', 'A1', 'A2', 'B', 'C'].includes(tuneParam) ? tuneParam : undefined;
+  const musicTune = ['A', 'A1', 'A2', 'A3', 'B', 'C'].includes(tuneParam) ? tuneParam : undefined;
   const tubaParam = (sp.get('tuba') || '').toLowerCase();
   const tubaFromStart = tubaParam === 'start' ? true : undefined;
 
@@ -449,6 +450,8 @@ async function boot() {
   function consumeEvents() {
     for (let i = 0; i < state.events.length; i++) {
       const ev = state.events[i];
+      if (padDebug && ev.type === 'turnSnap') inputMgr.noteEvent('turn taken', ev.dir);
+      if (padDebug && ev.type === 'reverse') inputMgr.noteEvent('car reversed', ev.dir);
       if (ev.type === 'letterClaimed') {
         audio.playLetterClaimed(ev.count);
       } else if (ev.type === 'lapBroken') {
@@ -481,10 +484,10 @@ async function boot() {
     }
 
     // Sample the controller on every display refresh, even 120 Hz frames with no simulation step.
-    if (!manualStepping && !scriptedInput) inputMgr.sample();
+    if (!manualStepping && !scriptedInput) inputMgr.sample(state.car.dir);
 
     while (!manualStepping && accumulator >= FIXED_DT) {
-      const inp = scriptedInput ? scriptedInput(state) : inputMgr.poll();
+      const inp = scriptedInput ? scriptedInput(state) : inputMgr.poll(state.car.dir);
       stepChallenge(state, inp, FIXED_DT);
       consumeEvents();
       updateMovementMusic();
@@ -494,8 +497,44 @@ async function boot() {
     if (state.phase !== 'playing' || state.paused || document.hidden) audio.updateMusic(false, { immediate: true });
     const alpha = manualStepping ? 0 : Math.min(1, accumulator / FIXED_DT);
     renderer.render(state, alpha, animTimeSec);
+    if (padDebug) drawPadDebug();
     requestAnimationFrame(frame);
   }
+
+
+  // Controller debug overlay: off unless ?paddebug=1 or PAD_DEBUG_ON.
+  const padDebugParam = new URLSearchParams(location.search).get('paddebug');
+  const padDebug = padDebugParam === '1' ? true : padDebugParam === '0' ? false : PAD_DEBUG_ON;
+  let padDebugEl = null;
+  if (padDebug) {
+    padDebugEl = document.createElement('div');
+    padDebugEl.id = 'pad-debug';
+    padDebugEl.style.cssText = 'position:fixed;left:6px;top:6px;z-index:9999;pointer-events:none;'
+      + 'font:11px/1.35 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,0.72);'
+      + 'padding:6px 8px;border-radius:6px;white-space:pre;max-width:70vw;';
+    document.body.appendChild(padDebugEl);
+  }
+  function drawPadDebug() {
+    const d = inputMgr.getDebug();
+    const raw = d.snapshot && d.snapshot.raw;
+    const f = (v) => (Number.isFinite(v) ? v.toFixed(2) : '-');
+    const lines = [
+      'PAD DEBUG  controller: ' + (raw ? raw.id + ' #' + raw.index + ' ' + (raw.mapping || 'no mapping') : 'none'),
+      'axes x ' + (raw ? f(raw.x) : '-') + '  y ' + (raw ? f(raw.y) : '-') + '   right stick ' + (raw ? f(raw.rx) + ',' + f(raw.ry) : '-'),
+      'd-pad: ' + (raw && raw.dpad.length ? raw.dpad.join('+') : '-'),
+      'interpreted: ' + ((d.snapshot && d.snapshot.interpreted) || '-') + '   queued turn: ' + (state.car.wantDir || '-'),
+      'car direction: ' + state.car.dir,
+    ];
+    for (const e of d.log) lines.push(String(e.t).padStart(7) + ' ms  ' + e.kind + ': ' + e.detail);
+    padDebugEl.textContent = lines.join('\n');
+  }
+
+  // A controller can move keyboard focus onto a button; then a later press could
+  // activate it. Keep buttons from holding focus.
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (el && el.tagName === 'BUTTON') el.blur();
+  });
 
   // Lightweight inspection & test hook (no impact on normal play)
   window.__challenge = {

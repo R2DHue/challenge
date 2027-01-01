@@ -16,7 +16,7 @@ assert.ok(MOVE_MUSIC_STOP_HOLD_MS >= 250 && MOVE_MUSIC_STOP_HOLD_MS <= 400);
 assert.equal(resolveTuneId('b'), 'B');
 assert.equal(resolveTuneId('nope'), 'A');
 assert.equal(resolveTuneId('a1'), 'A1');
-assert.equal(resolveTuneId('a2'), 'A');
+assert.equal(resolveTuneId('a2'), 'A3');
 assert.equal(MOVE_TUNES.A1.bars, 8);
 
 for (const id of ['A', 'B', 'C']) {
@@ -165,7 +165,7 @@ assert.equal(disabledCtx.starts.length, 0);
 
 const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 assert.ok(sw.includes("'./engine/audio/move-music.js'"));
-assert.ok(sw.includes('sb-challenge-v9'));
+assert.ok(sw.includes('sb-challenge-v10'));
 const main = fs.readFileSync(new URL('../engine/main.js', import.meta.url), 'utf8');
 assert.ok(main.includes("sp.get('tune')"));
 assert.ok(main.includes("sp.get('tuba')"));

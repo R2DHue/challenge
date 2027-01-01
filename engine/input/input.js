@@ -4,7 +4,14 @@
 // - Keyboard (Arrow keys / WASD)
 // - Xbox / standard Gamepad API
 
-import { GAMEPAD_STICK_DEADZONE, GAMEPAD_STICK_HYSTERESIS } from '../sim/config.js';
+import {
+  GAMEPAD_STICK_DEADZONE,
+  GAMEPAD_STICK_HYSTERESIS,
+  GAMEPAD_TURN_AXIS_MIN,
+  GAMEPAD_REVERSE_HOLD_MS,
+  GAMEPAD_REVERSE_MIN_DEFLECTION,
+  GAMEPAD_REVERSE_WINDOW_MS,
+} from '../sim/config.js';
 
 const SWIPE_THRESHOLD_PX = 18;
 
@@ -243,53 +250,158 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     swipeElement.addEventListener('pointercancel', endSwipe);
   }
 
-  function pollGamepad() {
+  const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const debugLog = [];
+  let debugSnapshot = null;
+  let travelDir = null;
+  let lastInterpreted = null;
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  function logEvent(kind, detail) {
+    debugLog.push({ t: Math.round(nowMs()), kind, detail });
+    if (debugLog.length > 12) debugLog.shift();
+  }
+
+  // Left stick and D-pad locations. Standard mapping is the normal case.
+  // Some browsers report an empty mapping; then use the standard layout if the
+  // pad has enough buttons, otherwise fall back to whichever buttons exist.
+  function layout(gp) {
+    const b = gp.buttons || [];
+    const standard = gp.mapping === 'standard' || b.length >= 16;
+    return standard
+      ? { ax: 0, ay: 1, up: 12, down: 13, left: 14, right: 15, confirm: 0, pause: 9 }
+      : { ax: 0, ay: 1, up: 12, down: 13, left: 14, right: 15, confirm: 0, pause: 9 };
+  }
+
+  function stickChoice(gs, x, y) {
+    const mag = Math.hypot(x, y);
+    if (!(mag > GAMEPAD_STICK_DEADZONE)) return null;
+    const ax = Math.abs(x);
+    const ay = Math.abs(y);
+    const horiz = x >= 0 ? 'right' : 'left';
+    const vert = y >= 0 ? 'down' : 'up';
+    if (travelDir) {
+      const travelHoriz = travelDir === 'left' || travelDir === 'right';
+      const perpMag = travelHoriz ? ay : ax;
+      const parMag = travelHoriz ? ax : ay;
+      const perpDir = travelHoriz ? vert : horiz;
+      const parDir = travelHoriz ? horiz : vert;
+      // Both axes clearly pushed: the player is asking for the turn, even if the
+      // axis they are already travelling along is a bit stronger.
+      if (perpMag >= GAMEPAD_TURN_AXIS_MIN && parMag >= GAMEPAD_TURN_AXIS_MIN) return perpDir;
+      // A diagonal must never become a reverse.
+      if (parDir === OPPOSITE[travelDir] && perpMag >= GAMEPAD_TURN_AXIS_MIN) return perpDir;
+    }
+    return dir4(x, y, gs.stickDir, GAMEPAD_STICK_HYSTERESIS);
+  }
+
+  function pollGamepad(travel) {
+    if (travel !== undefined) travelDir = travel || null;
     // Safari returns snapshots: fetch a fresh list on every display frame and simulation step.
     const pads = (navigator.getGamepads ? navigator.getGamepads() : []) || [];
     let dir = null;
     let gpPause = false;
     let gpAction = false;
     const seen = new Set();
+    const now = nowMs();
+    let rawInfo = null;
 
     for (let i = 0; i < pads.length; i++) {
       const gp = pads[i];
       if (!gp || !gp.connected) continue;
-      seen.add(i);
-      let gs = gamepadStates.get(i);
+      const key = gp.index ?? i;
+      seen.add(key);
+      let gs = gamepadStates.get(key);
       if (!gs || gs.id !== gp.id) {
-        gs = { id: gp.id, dpadOrder: [], stickDir: null };
-        gamepadStates.set(i, gs);
+        gs = {
+          id: gp.id, dpadOrder: [], stickDir: null, engagedDir: null, releasedAt: -1e9,
+          reverseDir: null, reverseSince: 0, reverseFrom: null, timestamp: null, heldDir: null,
+        };
+        gamepadStates.set(key, gs);
+        logEvent('controller', (gp.id || 'gamepad') + ' at slot ' + key + (gp.mapping ? ' (' + gp.mapping + ')' : ''));
       }
+      const L = layout(gp);
       const b = gp.buttons || [];
-      // If D-pad directions overlap while rolling from one to another, the newest press wins.
-      const dpad = [['up', 12], ['down', 13], ['left', 14], ['right', 15]];
-      const pressed = dpad.filter(([, index]) => b[index]?.pressed).map(([d]) => d);
-      gs.dpadOrder = gs.dpadOrder.filter((d) => pressed.includes(d));
-      for (const d of pressed) {
-        if (!gs.dpadOrder.includes(d)) gs.dpadOrder.push(d);
+      const axes = gp.axes || [];
+      const ax = Number.isFinite(axes[L.ax]) ? axes[L.ax] : 0;
+      const ay = Number.isFinite(axes[L.ay]) ? axes[L.ay] : 0;
+
+      // If the device reports the same timestamp, nothing changed; reuse the last reading.
+      // Always re-read the fresh snapshot. A held direction is never treated as a new
+      // press: pendingDir is only set when the interpreted direction changes.
+      gs.timestamp = gp.timestamp;
+      const unchanged = false;
+
+      if (!unchanged) {
+        const dpad = [['up', L.up], ['down', L.down], ['left', L.left], ['right', L.right]];
+        const pressed = dpad.filter(([, index]) => b[index]?.pressed).map(([d]) => d);
+        gs.dpadOrder = gs.dpadOrder.filter((d) => pressed.includes(d));
+        for (const d of pressed) {
+          if (!gs.dpadOrder.includes(d)) gs.dpadOrder.push(d);
+        }
+
+        const mag = Math.hypot(ax, ay);
+        let choice = stickChoice(gs, ax, ay);
+        gs.stickDir = choice;
+
+        if (choice) {
+          const from = gs.engagedDir;
+          const isReverse = from && choice === OPPOSITE[from];
+          const recentRelease = now - gs.releasedAt <= GAMEPAD_REVERSE_WINDOW_MS;
+          if (isReverse) {
+            // A stick springing back can overshoot past center. Treat a reversal as
+            // deliberate only if it is pushed firmly and held for a short moment.
+            if (gs.reverseDir !== choice) {
+              gs.reverseDir = choice;
+              gs.reverseSince = now;
+              gs.reverseFrom = from;
+            }
+            const heldFor = now - gs.reverseSince;
+            const firm = mag >= GAMEPAD_REVERSE_MIN_DEFLECTION;
+            if (!firm || heldFor < GAMEPAD_REVERSE_HOLD_MS) {
+              if (gs.reverseLogged !== choice + gs.reverseSince) {
+                gs.reverseLogged = choice + gs.reverseSince;
+                logEvent('reverse held back', choice + ' after ' + from + (recentRelease ? ' (right after release)' : '') + (firm ? '' : ', light push'));
+              }
+              choice = null;
+            } else {
+              logEvent('reverse accepted', choice);
+              gs.engagedDir = choice;
+              gs.reverseDir = null;
+            }
+          } else {
+            gs.reverseDir = null;
+            gs.engagedDir = choice;
+          }
+          gs.stickOut = choice;
+        } else {
+          if (gs.engagedDir && mag <= GAMEPAD_STICK_DEADZONE) gs.releasedAt = now;
+          gs.stickOut = null;
+          gs.reverseDir = null;
+        }
+        gs.heldDir = gs.dpadOrder.length ? gs.dpadOrder[gs.dpadOrder.length - 1] : gs.stickOut;
+        gs.dpadPressed = [['up', L.up], ['down', L.down], ['left', L.left], ['right', L.right]]
+          .filter(([, index]) => b[index]?.pressed).map(([d]) => d);
       }
 
-      if (gp.axes && gp.axes.length >= 2) {
-        const ax = Number.isFinite(gp.axes[0]) ? gp.axes[0] : 0;
-        const ay = Number.isFinite(gp.axes[1]) ? gp.axes[1] : 0;
-        gs.stickDir = Math.hypot(ax, ay) > GAMEPAD_STICK_DEADZONE
-          ? dir4(ax, ay, gs.stickDir, GAMEPAD_STICK_HYSTERESIS)
-          : null;
-      } else {
-        gs.stickDir = null;
-      }
-
-      // An active D-pad takes priority; otherwise use the stick. Neutral never overrides an active control.
-      const padDirection = gs.dpadOrder.length
-        ? gs.dpadOrder[gs.dpadOrder.length - 1]
-        : gs.stickDir;
-      // An idle connected controller must not hide another controller that is being used.
+      const padDirection = gs.heldDir;
       if (!dir && padDirection) dir = padDirection;
-      if (b[0]?.pressed) gpAction = true; // A button
-      if (b[9]?.pressed) gpPause = true;  // Start button
+      if (b[L.confirm]?.pressed) gpAction = true;
+      if (b[L.pause]?.pressed) gpPause = true;
+      if (!rawInfo) {
+        rawInfo = {
+          id: gp.id, index: key, mapping: gp.mapping || '',
+          x: ax, y: ay, rx: axes[2], ry: axes[3],
+          dpad: gs.dpadPressed || [],
+          timestamp: gp.timestamp,
+        };
+      }
     }
-    for (const i of gamepadStates.keys()) {
-      if (!seen.has(i)) gamepadStates.delete(i);
+    for (const k of gamepadStates.keys()) {
+      if (!seen.has(k)) {
+        gamepadStates.delete(k);
+        logEvent('controller', 'disconnected slot ' + k);
+      }
     }
 
     if (gpPause && !prevGpPause) pendingPause = true;
@@ -297,16 +409,22 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     prevGpPause = gpPause;
     prevGpAction = gpAction;
 
+    if (dir !== lastInterpreted) {
+      logEvent('direction', (lastInterpreted || 'none') + ' -> ' + (dir || 'none'));
+      lastInterpreted = dir;
+    }
+
     if (dir && dir !== prevGamepadDir) {
       const other = padDir || swipeDir || (keyStack.length ? keyStack[keyStack.length - 1] : null);
       if (!other) pendingDir = dir;
     }
     prevGamepadDir = dir;
+    debugSnapshot = { raw: rawInfo, interpreted: dir, travel: travelDir, at: Math.round(now) };
     return dir;
   }
 
-  function poll() {
-    const gpDir = pollGamepad();
+  function poll(travel) {
+    const gpDir = pollGamepad(travel);
     if (swipeDir && performance.now() > swipeExpireAt) {
       swipeDir = null;
     }
@@ -338,5 +456,13 @@ export function createInputManager({ swipeElement, dpadElement, onAction }) {
     pendingDir = null;
   }
 
-  return { poll, sample: pollGamepad, clearPending, destroy };
+  function getDebug() {
+    return { snapshot: debugSnapshot, log: debugLog.slice() };
+  }
+
+  function noteEvent(kind, detail) {
+    logEvent(kind, detail);
+  }
+
+  return { poll, sample: pollGamepad, clearPending, destroy, getDebug, noteEvent };
 }

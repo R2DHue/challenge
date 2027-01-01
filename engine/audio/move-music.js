@@ -1,6 +1,7 @@
 // Original movement music for StarBuggy Challenge Screens.
-// Tunes selected by MOVE_MUSIC_TUNE in engine/sim/config.js or ?tune=A|A1|B|C.
-// A is the revised short loop; A1 is the earlier 8-bar A.
+// Tunes selected by MOVE_MUSIC_TUNE in engine/sim/config.js or ?tune=A|A3|A1|B|C.
+// A is the default short loop (repeat lifted a whole step to D major).
+// A3 is the previous default (repeat lifted a fourth to F major); A1 is the earlier 8-bar A.
 // Each note is [sixteenth-step within the bar, note name, length in sixteenth-steps].
 // Accompaniment is continuous eighth notes. Lead notes are nearly legato.
 
@@ -41,32 +42,33 @@ const A1_CHORDS = [
 
 
 // ---------------------------------------------------------------------------
-// Tune A — the revised default. C major, 148 BPM, 4 bars, about 6.5 s per loop.
-// Bars 1-2: the first complete stanza of the earlier tune A (question, ending on G).
-// Bars 3-4: the SAME melody, same rhythm, lifted a perfect fourth into F major,
-// with a fuller arrangement: a diatonic third below the lead, an octave shimmer,
-// and a warm low tuba alternating C2 and G2 on each beat, plus a pickup into the lift.
-// The lifted phrase ends on C, which leads straight back to the opening C.
+// Tune A — the default. C major, 148 BPM, 4 bars, about 6.5 s per loop.
+// Bars 1-2: the opening stanza in C major (question, ending on G).
+// Bars 3-4: the SAME melody, same rhythm, lifted a whole step into D major,
+// with the bass and arpeggio lifted by the same whole step, plus a third-below
+// harmony, an octave shimmer, and the warm low tuba bounce (C2/G2) with a pickup.
+// Chosen by Mike from the fix2 preview. The lifted phrase ends on A, which
+// leads back to the opening C.
 // ---------------------------------------------------------------------------
 const A_LEAD = [
   [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
   [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
-  [[0,'F5',2],[2,'A5',2],[4,'C6',2],[6,'A5',2],[8,'C6',2],[10,'A5',2],[12,'G5',2],[14,'F5',2]],
-  [[0,'E5',2],[2,'G5',2],[4,'C6',2],[6,'G5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+  [[0,'D5',2],[2,'F#5',2],[4,'A5',2],[6,'F#5',2],[8,'A5',2],[10,'F#5',2],[12,'E5',2],[14,'D5',2]],
+  [[0,'C#5',2],[2,'E5',2],[4,'A5',2],[6,'E5',2],[8,'E5',2],[10,'C#5',2],[12,'B4',2],[14,'A4',2]],
 ];
 const A_HARMONY = [
   [],
   [],
-  [[0,'D5',2],[2,'F5',2],[4,'A5',2],[6,'F5',2],[8,'A5',2],[10,'F5',2],[12,'E5',2],[14,'D5',2]],
-  [[0,'C5',2],[2,'E5',2],[4,'A5',2],[6,'E5',2],[8,'E5',2],[10,'C5',2],[12,'Bb4',2],[14,'A4',2]],
+  [[0,'B4',2],[2,'D5',2],[4,'F#5',2],[6,'D5',2],[8,'F#5',2],[10,'D5',2],[12,'C#5',2],[14,'B4',2]],
+  [[0,'A4',2],[2,'C#5',2],[4,'F#5',2],[6,'C#5',2],[8,'C#5',2],[10,'A4',2],[12,'G4',2],[14,'F#4',2]],
 ];
 const A_SHIMMER = [
   [],
   [],
-  [[0,'F6',2],[2,'A6',2],[4,'C7',2],[6,'A6',2],[8,'C7',2],[10,'A6',2],[12,'G6',2],[14,'F6',2]],
-  [[0,'E6',2],[2,'G6',2],[4,'C7',2],[6,'G6',2],[8,'G6',2],[10,'E6',2],[12,'D6',2],[14,'C6',2]],
+  [[0,'D6',2],[2,'F#6',2],[4,'A6',2],[6,'F#6',2],[8,'A6',2],[10,'F#6',2],[12,'E6',2],[14,'D6',2]],
+  [[0,'C#6',2],[2,'E6',2],[4,'A6',2],[6,'E6',2],[8,'E6',2],[10,'C#6',2],[12,'B5',2],[14,'A5',2]],
 ];
-// The same low fifth, C2 and G2, fits both C major and F major.
+// The same low fifth, C2 and G2, fits C major and D major (D major's fourth and seventh).
 // One bounce per quarter-note beat, each note lasting a little over an eighth.
 const TUBA_BOUNCE = [[0,'C2',2],[4,'G2',2],[8,'C2',2],[12,'G2',2]];
 const A_TUBA = [
@@ -77,6 +79,43 @@ const A_TUBA = [
 ];
 const A_TUBA_FROM_START = [TUBA_BOUNCE, TUBA_BOUNCE, TUBA_BOUNCE, TUBA_BOUNCE];
 const A_CHORDS = [
+  { bass: ['C3','G2'], arp: ['E4','G4'] },
+  { bass: ['G2','D3'], arp: ['D4','G4'] },
+  { bass: ['D3','A2'], arp: ['F#4','A4'] },
+  { bass: ['A2','E3'], arp: ['E4','A4'] },
+];
+
+// ---------------------------------------------------------------------------
+// Tune A3 — the previous default (7178d75): same opening, lifted a perfect fourth into F major.
+const A3_LEAD = [
+  [[0,'C5',2],[2,'E5',2],[4,'G5',2],[6,'E5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+  [[0,'B4',2],[2,'D5',2],[4,'G5',2],[6,'D5',2],[8,'D5',2],[10,'B4',2],[12,'A4',2],[14,'G4',2]],
+  [[0,'F5',2],[2,'A5',2],[4,'C6',2],[6,'A5',2],[8,'C6',2],[10,'A5',2],[12,'G5',2],[14,'F5',2]],
+  [[0,'E5',2],[2,'G5',2],[4,'C6',2],[6,'G5',2],[8,'G5',2],[10,'E5',2],[12,'D5',2],[14,'C5',2]],
+];
+const A3_HARMONY = [
+  [],
+  [],
+  [[0,'D5',2],[2,'F5',2],[4,'A5',2],[6,'F5',2],[8,'A5',2],[10,'F5',2],[12,'E5',2],[14,'D5',2]],
+  [[0,'C5',2],[2,'E5',2],[4,'A5',2],[6,'E5',2],[8,'E5',2],[10,'C5',2],[12,'Bb4',2],[14,'A4',2]],
+];
+const A3_SHIMMER = [
+  [],
+  [],
+  [[0,'F6',2],[2,'A6',2],[4,'C7',2],[6,'A6',2],[8,'C7',2],[10,'A6',2],[12,'G6',2],[14,'F6',2]],
+  [[0,'E6',2],[2,'G6',2],[4,'C7',2],[6,'G6',2],[8,'G6',2],[10,'E6',2],[12,'D6',2],[14,'C6',2]],
+];
+// The same low fifth, C2 and G2, fits both C major and F major.
+// One bounce per quarter-note beat, each note lasting a little over an eighth.
+const A3_TUBA_BOUNCE = [[0,'C2',2],[4,'G2',2],[8,'C2',2],[12,'G2',2]];
+const A3_TUBA = [
+  [],
+  [[14,'G2',2]], // pickup into C2 at the start of the lifted half
+  A3_TUBA_BOUNCE,
+  A3_TUBA_BOUNCE,
+];
+const A3_TUBA_FROM_START = [A3_TUBA_BOUNCE, A3_TUBA_BOUNCE, A3_TUBA_BOUNCE, A3_TUBA_BOUNCE];
+const A3_CHORDS = [
   { bass: ['C3','G2'], arp: ['E4','G4'] },
   { bass: ['G2','D3'], arp: ['D4','G4'] },
   { bass: ['F2','C3'], arp: ['F4','A4'] },
@@ -161,9 +200,33 @@ function makeTune({ id, title, key, tempo, form, chords, lead, swing = 0, bassWa
   };
 }
 
+function makeTuneA3() {
+  const tune = makeTune({
+    id: 'A3', title: 'Bright and bouncy, previous short loop', key: 'C major, lifted to F major', tempo: 148,
+    form: 'statement, lifted repeat', chords: A3_CHORDS, lead: A3_LEAD, arpStyle: 'eighths',
+  });
+  const lead = tune.voices[0];
+  lead.wave = 'arcade';
+  lead.gain = 0.15;
+  lead.legato = 1.0;
+  lead.attack = 0.016;
+  lead.layers = [{ cents: 7, gain: 0.42 }, { ratio: 2, gain: 0.10 }];
+  tune.voices[1].gain = 0.18;
+  tune.voices[2].wave = 'arcade';
+  tune.voices[2].gain = 0.030;
+  tune.voices.push(
+    { name: 'harmony', wave: 'arcade', gain: 0.070, legato: 1.0, attack: 0.016, vibrato: true, layers: [{ cents: -6, gain: 0.35 }], bars: A3_HARMONY },
+    { name: 'shimmer', wave: 'triangle', gain: 0.022, legato: 0.9, bars: A3_SHIMMER },
+    { name: 'tuba', wave: 'tuba', gain: 0.16, legato: 1.10, pluck: true, bars: A3_TUBA },
+  );
+  tune.echo = { steps: 3, feedback: 0.22, wet: 0.16 };
+  tune.tubaFromStartBars = A3_TUBA_FROM_START;
+  return tune;
+}
+
 function makeTuneA() {
   const tune = makeTune({
-    id: 'A', title: 'Bright and bouncy, short loop', key: 'C major, lifted to F major', tempo: 148,
+    id: 'A', title: 'Bright and bouncy, short loop', key: 'C major, lifted to D major', tempo: 148,
     form: 'statement, lifted repeat', chords: A_CHORDS, lead: A_LEAD, arpStyle: 'eighths',
   });
   const lead = tune.voices[0];
@@ -181,11 +244,13 @@ function makeTuneA() {
     { name: 'tuba', wave: 'tuba', gain: 0.16, legato: 1.10, pluck: true, bars: A_TUBA },
   );
   tune.echo = { steps: 3, feedback: 0.22, wet: 0.16 };
+  tune.tubaFromStartBars = A_TUBA_FROM_START;
   return tune;
 }
 
 export const MOVE_TUNES = {
   A: makeTuneA(),
+  A3: makeTuneA3(),
   A1: makeTune({
     id: 'A1', title: 'Bright and bouncy, earlier 8-bar version', key: 'C major', tempo: 148,
     form: 'AABA', chords: A1_CHORDS, lead: A1_LEAD, leadDuty: 0.25, arpStyle: 'eighths',
@@ -202,7 +267,7 @@ export const MOVE_TUNES = {
 
 export function resolveTuneId(requested) {
   const id = String(requested || MOVE_MUSIC_TUNE || 'A').toUpperCase();
-  if (id === 'A2') return 'A'; // A2 was the working name of the revised A
+  if (id === 'A2') return 'A3'; // A2 was the working name of the previous default, now A3
   return MOVE_TUNES[id] ? id : 'A';
 }
 
@@ -303,8 +368,8 @@ export function createMoveMusic(ctx, {
   useTimer = true, tune = MOVE_MUSIC_TUNE, tubaFromStart = MOVE_MUSIC_TUBA_FROM_START,
 } = {}) {
   const base = getMoveTune(tune);
-  const selected = tubaFromStart && base.id === 'A'
-    ? { ...base, voices: base.voices.map((v) => v.name === 'tuba' ? { ...v, bars: A_TUBA_FROM_START } : v) }
+  const selected = tubaFromStart && base.tubaFromStartBars
+    ? { ...base, voices: base.voices.map((v) => v.name === 'tuba' ? { ...v, bars: base.tubaFromStartBars } : v) }
     : base;
   const sequence = buildSequence(selected);
   const totalSteps = selected.stepsPerBar * selected.bars;

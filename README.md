@@ -61,7 +61,7 @@ Stops shorter than `MOVE_MUSIC_STOP_HOLD_MS` do not interrupt it.
 Pause, leaving the page, mute, and the end of a level stop it immediately.
 Restarting or changing levels starts the selected tune from the beginning.
 
-- **A — bright and bouncy, short loop (default):** 4 bars, about 6.5 seconds. Bars 1-2 state the first stanza of the earlier A in C major. Bars 3-4 repeat that same melody a perfect fourth higher, in F major, with a third-below harmony, an octave shimmer, and a deep tuba-like pluck. The earlier 8-bar A remains available as **A1** (?tune=A1). ?tune=A2 also selects the revised A.
+- **A — bright and bouncy, short loop (default):** 4 bars, about 6.5 seconds. Bars 1-2 state the first stanza of the earlier A in C major. Bars 3-4 repeat that same melody a whole step higher, in D major, with the bass and arpeggio lifted by the same whole step, plus a third-below harmony, an octave shimmer, and the low tuba bounce. The previous default, which lifted the repeat a fourth into F major, remains available as **A3** (?tune=A3). The earlier 8-bar A remains available as **A1** (?tune=A1). ?tune=A2 selects A3.
 - **B — sweet and lyrical:** F major, 144 BPM, I–vi–IV–V, ABAC.
 - **C — jaunty:** G major, 140 BPM, I–IV–I–V, AABA.
 
@@ -117,8 +117,9 @@ Settings in [`engine/sim/config.js`](./engine/sim/config.js):
 - `?speedpercent=<percent>` — Temporarily replace `STARBUGGY_SPEED_PERCENT`, using the same percentage scale (e.g. `?speedpercent=88.875`). Remove the URL parameter to return to the saved setting.
 - `?look=blue|black|night` — Board color look (default `blue`).
 - `?music=0` — Disable movement music only (`?music=1` enables it).
-- `?tune=A|A1|B|C` — Choose a movement tune for this visit. `?tune=A2` is the same as `?tune=A`.
+- `?tune=A|A3|A1|B|C` — Choose a movement tune for this visit. `?tune=A2` selects A3.
 - `?tuba=start` — Play tune A's low tuba from bar 1 for this visit.
+- `?paddebug=1` — Show the controller debug overlay: raw stick axes, D-pad, interpreted direction, queued turn, car direction, and the last 12 input events.
 - `?muted=1` — Start with all sound muted.
 
 ## Architecture & Tests
